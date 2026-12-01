@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebOS</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/desktop.css">
+  <link rel="stylesheet" href="css/window.css">
+</head>
+
+<body class="desktop-root">
+  <div class="desktop-bg" id="desktopBg"></div>
+  <div class="desktop-overlay" id="desktopOverlay"></div>
+  <div class="desktop-icons" id="desktopIcons"></div>
+  <div id="windows"></div>
+  <div class="drag-shield" id="dragShield"></div>
+
+  <div class="start-menu" id="startMenu">
+    <div class="start-menu-title">应用</div>
+    <div class="start-menu-grid" id="startMenuGrid"></div>
+  </div>
+
+  <div class="taskbar" id="taskbar">
+    <div class="taskbar-left">
+      <button class="taskbar-btn start-btn" id="startBtn" title="开始">
+        <svg viewBox="0 0 24 24">
+          <path d="M3,3H10V10H3V3M12,3H19V10H12V3M3,12H10V19H3V12M12,12H19V19H12V12Z" />
+        </svg>
+      </button>
+      <div class="taskbar-apps" id="taskbarApps"></div>
+    </div>
+    <div class="taskbar-right">
+      <button class="clock" id="clock" title="">--:--</button>
+      <button class="taskbar-btn" id="fullscreenBtn" title="浏览器全屏">
+        <svg viewBox="0 0 24 24">
+          <path d="M5,5H10V3H3V10H5V5M14,3V5H19V10H21V3H14M19,14H21V21H14V19H19V14M3,14H5V19H10V21H3V14Z" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="taskbar-menu" id="taskbarMenu"></div>
+  <div class="context-menu" id="contextMenu"></div>
+  <div class="notification" id="notification">
+    <span id="notificationText"></span>
+  </div>
+
+  <script src="js/utils.js"></script>
+  <script src="js/registry.js"></script>
+  <script src="js/window-manager.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/desktop.js"></script>
+</body>
+
+</html>

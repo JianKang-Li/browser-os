@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Base64 加解密</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../shared/app.css">
+  <script src="../../js/utils.js"></script>
+  <script src="../../shared/app-utils.js"></script>
+</head>
+
+<body class="app-root">
+  <div class="toolbar">
+    <button class="toolbar-btn run-btn" id="encodeBtn" title="文本 → Base64 (Ctrl+Enter)">编码</button>
+    <button class="toolbar-btn primary-btn" id="decodeBtn" title="Base64 → 文本 (Ctrl+Shift+Enter)">解码</button>
+    <div class="toolbar-separator"></div>
+    <button class="toolbar-btn" id="swapBtn" title="输入输出互换">互换</button>
+    <div class="toolbar-spacer"></div>
+    <button class="toolbar-btn" id="clearBtn" title="清空输入和输出">清空</button>
+  </div>
+
+  <div class="split-body">
+    <div class="wb-panel">
+      <div class="panel-header">
+        <div class="tab-active">输入</div>
+        <div class="panel-actions">
+          <button class="panel-action-btn" id="pasteBtn" title="从剪贴板粘贴">粘贴</button>
+          <button class="panel-action-btn" id="clearInputBtn">清空</button>
+        </div>
+      </div>
+      <textarea id="input" class="app-textarea" spellcheck="false"
+        placeholder="在此输入需要编码的文本或需要解码的 Base64 字符串…&#10;&#10;例如：Hello, World!&#10;这是一段中文 👋"></textarea>
+    </div>
+
+    <div class="wb-panel">
+      <div class="panel-header">
+        <div class="tab-active">输出</div>
+        <div class="panel-actions">
+          <button class="panel-action-btn" id="copyBtn" title="复制输出结果">复制</button>
+          <button class="panel-action-btn" id="clearOutputBtn">清空</button>
+        </div>
+      </div>
+      <textarea id="output" class="app-textarea" readonly spellcheck="false" placeholder="转换结果将显示在这里"></textarea>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-item" id="inputStats">0 字符</div>
+    <div class="status-item" id="outputStats">0 字符</div>
+    <div class="status-right">
+      <div class="status-item">UTF-8</div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      WebOS.init(ctx => {
+        const input = $('input')
+        const output = $('output')
+
+        function utf8ToBase64(text) {
+          const bytes = new TextEncoder().encode(text)
+          let binary = ''
+          const chunk = 0x8000
+          for (let i = 0; i < bytes.length; i += chunk) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk))
+          }
+          return btoa(binary)
+        }
+
+        function base64ToUtf8(text) {
+          const binary = atob(text.replace(/\s+/g, ''))
+          const bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
+          return new TextDecoder('utf-8').decode(bytes)
+        }
+
+        function updateStats() {
+          $('inputStats').textContent = `${input.value.length} 字符`
+          $('outputStats').textContent = `${output.value.length} 字符`
+        }
+
+        const saveDraft = debounce(() => ctx.set('draft', input.value), 500)
+
+        function runConvert(convert, emptyMessage, errorPrefix, okMessage) {
+          if (!input.value.trim()) {
+            ctx.notify(emptyMessage, 'error')
+            input.focus()
+            return
+          }
+          try {
+            output.value = convert(input.value)
+            updateStats()
+            ctx.notify(okMessage, 'success')
+          } catch (e) {
+            output.value = ''
+            updateStats()
+            ctx.notify(errorPrefix + e.message, 'error')
+          }
+        }
+
+        const encode = () => runConvert(utf8ToBase64, '请输入要编码的文本', '编码失败：', '编码成功')
+        const decode = () => runConvert(base64ToUtf8, '请输入要解码的 Base64 字符串', '解码失败：', '解码成功')
+
+        $('encodeBtn').addEventListener('click', encode)
+        $('decodeBtn').addEventListener('click', decode)
+
+        $('swapBtn').addEventListener('click', () => {
+          const temp = input.value
+          input.value = output.value
+          output.value = temp
+          updateStats()
+          saveDraft()
+          ctx.notify('已互换', 'success')
+        })
+
+        $('clearBtn').addEventListener('click', () => {
+          input.value = ''
+          output.value = ''
+          updateStats()
+          saveDraft()
+          ctx.notify('已清空', 'success')
+        })
+
+        $('clearInputBtn').addEventListener('click', () => {
+          input.value = ''
+          updateStats()
+          saveDraft()
+          input.focus()
+        })
+
+        $('clearOutputBtn').addEventListener('click', () => {
+          output.value = ''
+          updateStats()
+        })
+
+        $('pasteBtn').addEventListener('click', () => {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(text => {
+              if (text) {
+                input.value = text
+                updateStats()
+                saveDraft()
+                ctx.notify('已粘贴', 'success')
+              } else {
+                ctx.notify('剪贴板为空', 'error')
+              }
+            }, () => ctx.notify('无法读取剪贴板，请手动粘贴', 'error'))
+          } else {
+            ctx.notify('当前浏览器不支持读取剪贴板', 'error')
+          }
+        })
+
+        $('copyBtn').addEventListener('click', () => {
+          if (!output.value) {
+            ctx.notify('没有可复制的内容', 'error')
+            return
+          }
+          const done = () => ctx.notify('已复制到剪贴板', 'success')
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(output.value).then(done, () => ctx.notify('复制失败', 'error'))
+          } else {
+            output.select()
+            document.execCommand('copy')
+            done()
+          }
+        })
+
+        input.addEventListener('input', () => {
+          updateStats()
+          saveDraft()
+        })
+        input.addEventListener('keydown', event => {
+          const ctrl = event.ctrlKey || event.metaKey
+          if (ctrl && event.key === 'Enter') {
+            event.preventDefault()
+            if (event.shiftKey) {
+              decode()
+            } else {
+              encode()
+            }
+          }
+        })
+
+        input.value = ctx.get('draft', '')
+        updateStats()
+      })
+    })
+  </script>
+</body>
+
+</html>

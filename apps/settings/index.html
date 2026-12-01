@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>设置</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../shared/app.css">
+  <script src="../../js/utils.js"></script>
+  <script src="../../shared/app-utils.js"></script>
+</head>
+
+<body class="app-root">
+  <div class="settings-layout">
+    <nav class="settings-nav" id="settingsNav">
+      <button class="active" data-tab="appearance">外观</button>
+      <button data-tab="taskbar">任务栏</button>
+      <button data-tab="data">数据</button>
+      <button data-tab="shortcuts">快捷键</button>
+      <button data-tab="about">关于</button>
+    </nav>
+
+    <div class="settings-content">
+      <section class="settings-section active" data-section="appearance">
+        <h3>桌面背景</h3>
+        <div class="field-row">
+          <label>类型</label>
+          <div class="control radio-group">
+            <label><input type="radio" id="bgTypeColor" name="bgType" value="color"> 纯色</label>
+            <label><input type="radio" id="bgTypeGradient" name="bgType" value="gradient"> 渐变</label>
+            <label><input type="radio" id="bgTypeImage" name="bgType" value="image"> 图片 URL</label>
+          </div>
+        </div>
+        <div class="field-row" data-for="color">
+          <label for="bgColor">颜色</label>
+          <div class="control"><input type="color" id="bgColor"></div>
+        </div>
+        <div class="field-row" data-for="gradient">
+          <label>渐变</label>
+          <div class="control">
+            <input type="color" id="gradientFrom" title="起始颜色">
+            <input type="color" id="gradientTo" title="结束颜色">
+            <input type="number" id="gradientAngle" min="0" max="360" step="1" title="角度">
+            <span class="range-value">度</span>
+          </div>
+        </div>
+        <div class="field-row" data-for="image">
+          <label for="bgUrl">图片地址</label>
+          <div class="control"><input type="text" id="bgUrl" placeholder="https://example.com/background.jpg" spellcheck="false"></div>
+        </div>
+        <div class="field-row" data-for="image">
+          <label for="bgFit">填充方式</label>
+          <div class="control">
+            <select id="bgFit">
+              <option value="cover">铺满（裁剪）</option>
+              <option value="contain">适应（留白）</option>
+            </select>
+            <label class="check"><input type="checkbox" id="bgRepeat"> 平铺</label>
+          </div>
+        </div>
+        <div class="field-row">
+          <label for="bgOverlay">遮罩浓度</label>
+          <div class="control">
+            <input type="range" id="bgOverlay" min="0" max="80" step="1">
+            <span class="range-value" id="bgOverlayValue"></span>
+          </div>
+        </div>
+        <div class="field-row">
+          <label for="bgBlur">背景模糊</label>
+          <div class="control">
+            <input type="range" id="bgBlur" min="0" max="20" step="1">
+            <span class="range-value" id="bgBlurValue"></span>
+          </div>
+        </div>
+        <div class="hint">背景图片仅支持 http/https 地址；加载失败会自动回退到纯色背景。</div>
+        <div class="buttons-row">
+          <button class="toolbar-btn" id="resetAppearance">恢复默认</button>
+        </div>
+      </section>
+
+      <section class="settings-section" data-section="taskbar">
+        <h3>任务栏</h3>
+        <div class="field-row">
+          <label>图标标签</label>
+          <div class="control check-group">
+            <label class="check"><input type="checkbox" id="showLabels"> 显示应用名称</label>
+          </div>
+        </div>
+        <div class="field-row">
+          <label>对齐方式</label>
+          <div class="control radio-group">
+            <label><input type="radio" id="taskbarLeft" name="taskbarAlign" value="left"> 左对齐</label>
+            <label><input type="radio" id="taskbarCenter" name="taskbarAlign" value="center"> 居中</label>
+          </div>
+        </div>
+        <div class="field-row">
+          <label>时钟</label>
+          <div class="control check-group">
+            <label class="check"><input type="checkbox" id="clock24"> 24 小时制</label>
+          </div>
+        </div>
+        <div class="hint">光标悬停在运行中的应用图标上，可以切换该应用的多个窗口。</div>
+        <div class="buttons-row">
+          <button class="toolbar-btn" id="resetTaskbar">恢复默认</button>
+        </div>
+      </section>
+
+      <section class="settings-section" data-section="data">
+        <h3>数据备份</h3>
+        <div class="buttons-row">
+          <button class="toolbar-btn primary-btn" id="exportBtn">导出 JSON</button>
+          <button class="toolbar-btn" id="importBtn">导入 JSON</button>
+          <button class="toolbar-btn" id="restoreBtn">恢复上一份备份</button>
+        </div>
+        <div class="data-note">
+          导出内容包含设置、任务栏顺序与所有应用的草稿。导入会覆盖当前数据，并在导入前自动备份一份到浏览器本地存储。
+        </div>
+        <h3>清除数据</h3>
+        <div class="hint">删除本机上 WebOS 的全部数据（设置、任务栏顺序、应用草稿与备份），操作不可撤销。</div>
+        <div class="buttons-row">
+          <button class="toolbar-btn" id="clearDataBtn">清除全部数据</button>
+        </div>
+      </section>
+
+      <section class="settings-section" data-section="shortcuts">
+        <h3>快捷键</h3>
+        <table class="shortcut-table">
+          <tbody>
+            <tr><td>Ctrl + Shift + F</td><td>当前窗口进入/退出专注模式</td></tr>
+            <tr><td>Esc</td><td>退出专注模式，或关闭弹出的菜单</td></tr>
+            <tr><td>双击标题栏</td><td>最大化 / 还原窗口</td></tr>
+            <tr><td>Ctrl + S</td><td>保存（记事本下载文件，代码运行器保存草稿）</td></tr>
+            <tr><td>Ctrl + Shift + S</td><td>记事本另存为</td></tr>
+            <tr><td>Ctrl + O</td><td>记事本打开文件</td></tr>
+            <tr><td>Ctrl + N</td><td>记事本新建</td></tr>
+            <tr><td>Ctrl + Enter</td><td>代码运行器运行；Base64 编码</td></tr>
+            <tr><td>Ctrl + Shift + Enter</td><td>Base64 解码</td></tr>
+            <tr><td>Ctrl + F / Ctrl + H</td><td>查找替换（记事本、代码运行器）</td></tr>
+            <tr><td>Tab / Shift + Tab</td><td>代码运行器缩进 / 反缩进</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="settings-section" data-section="about">
+        <h3>关于</h3>
+        <div class="about-block">
+          <div>WebOS · browser-os 1.0.0</div>
+          <div>数据仅保存在本机浏览器 localStorage，不会上传到任何服务器。</div>
+          <div>桌面背景图片通过远程 URL 加载，打开桌面时会向图片来源发起请求。</div>
+          <div>应用内的代码运行器使用 eval 执行代码，仅请运行自己信任的代码。</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      WebOS.init(ctx => {
+        const DEFAULT_SETTINGS = {
+          version: 1,
+          background: {
+            type: 'color',
+            color: '#1e1e1e',
+            gradient: { from: '#1e1e1e', to: '#2d2d2d', angle: 135 },
+            url: '',
+            fit: 'cover',
+            repeat: false,
+            overlay: 0.35,
+            blur: 0
+          },
+          taskbar: { showLabels: true, align: 'left', clock24h: true }
+        }
+
+        const sections = document.querySelectorAll('.settings-section')
+        const nav = $('settingsNav')
+
+        function normalize(raw) {
+          const base = JSON.parse(JSON.stringify(DEFAULT_SETTINGS))
+          const source = raw && typeof raw === 'object' ? raw : {}
+          const bg = source.background || {}
+          const gradient = bg.gradient || {}
+          const taskbar = source.taskbar || {}
+          return {
+            version: 1,
+            background: {
+              type: ['color', 'gradient', 'image'].includes(bg.type) ? bg.type : base.background.type,
+              color: typeof bg.color === 'string' ? bg.color : base.background.color,
+              gradient: {
+                from: typeof gradient.from === 'string' ? gradient.from : base.background.gradient.from,
+                to: typeof gradient.to === 'string' ? gradient.to : base.background.gradient.to,
+                angle: Number.isFinite(Number(gradient.angle)) ? Number(gradient.angle) : base.background.gradient.angle
+              },
+              url: typeof bg.url === 'string' ? bg.url : '',
+              fit: bg.fit === 'contain' ? 'contain' : 'cover',
+              repeat: Boolean(bg.repeat),
+              overlay: Number.isFinite(Number(bg.overlay)) ? Number(bg.overlay) : base.background.overlay,
+              blur: Number.isFinite(Number(bg.blur)) ? Number(bg.blur) : base.background.blur
+            },
+            taskbar: {
+              showLabels: taskbar.showLabels !== false,
+              align: taskbar.align === 'center' ? 'center' : 'left',
+              clock24h: taskbar.clock24h !== false
+            }
+          }
+        }
+
+        function fillForm(config) {
+          const bg = config.background
+          document.querySelector(`input[name="bgType"][value="${bg.type}"]`).checked = true
+          $('bgColor').value = bg.color
+          $('gradientFrom').value = bg.gradient.from
+          $('gradientTo').value = bg.gradient.to
+          $('gradientAngle').value = bg.gradient.angle
+          $('bgUrl').value = bg.url
+          $('bgFit').value = bg.fit
+          $('bgRepeat').checked = bg.repeat
+          $('bgOverlay').value = Math.round(bg.overlay * 100)
+          $('bgBlur').value = bg.blur
+          $('bgOverlayValue').textContent = `${Math.round(bg.overlay * 100)}%`
+          $('bgBlurValue').textContent = `${bg.blur}px`
+          $('showLabels').checked = config.taskbar.showLabels
+          document.querySelector(`input[name="taskbarAlign"][value="${config.taskbar.align}"]`).checked = true
+          $('clock24').checked = config.taskbar.clock24h
+          updateVisibility()
+        }
+
+        function updateVisibility() {
+          const type = document.querySelector('input[name="bgType"]:checked').value
+          for (const row of document.querySelectorAll('[data-for]')) {
+            row.classList.toggle('hidden', row.dataset.for !== type)
+          }
+        }
+
+        function readForm() {
+          return {
+            version: 1,
+            background: {
+              type: document.querySelector('input[name="bgType"]:checked').value,
+              color: $('bgColor').value,
+              gradient: {
+                from: $('gradientFrom').value,
+                to: $('gradientTo').value,
+                angle: Number($('gradientAngle').value) || 0
+              },
+              url: $('bgUrl').value.trim(),
+              fit: $('bgFit').value,
+              repeat: $('bgRepeat').checked,
+              overlay: Number($('bgOverlay').value) / 100,
+              blur: Number($('bgBlur').value)
+            },
+            taskbar: {
+              showLabels: $('showLabels').checked,
+              align: document.querySelector('input[name="taskbarAlign"]:checked').value,
+              clock24h: $('clock24').checked
+            }
+          }
+        }
+
+        function isValidUrl(url) {
+          try {
+            const parsed = new URL(url)
+            return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+          } catch (e) {
+            return false
+          }
+        }
+
+        const saveSettings = debounce(() => {
+          let config
+          try {
+            config = readForm()
+          } catch (e) {
+            return
+          }
+          if (config.background.type === 'image') {
+            if (!config.background.url) {
+              $('bgUrl').classList.add('error')
+              ctx.notify('请填写背景图片地址', 'error')
+              return
+            }
+            if (!isValidUrl(config.background.url)) {
+              $('bgUrl').classList.add('error')
+              ctx.notify('背景图片地址必须是 http/https 链接', 'error')
+              return
+            }
+          }
+          $('bgUrl').classList.remove('error')
+          ctx.saveSettings(config)
+        }, 200)
+
+        function bindControls() {
+          nav.addEventListener('click', event => {
+            const button = event.target.closest('button[data-tab]')
+            if (!button) {
+              return
+            }
+            for (const item of nav.children) {
+              item.classList.toggle('active', item === button)
+            }
+            for (const section of sections) {
+              section.classList.toggle('active', section.dataset.section === button.dataset.tab)
+            }
+          })
+
+          for (const radio of document.querySelectorAll('input[name="bgType"]')) {
+            radio.addEventListener('change', () => {
+              updateVisibility()
+              saveSettings()
+            })
+          }
+          $('bgUrl').addEventListener('input', saveSettings)
+          $('bgColor').addEventListener('input', saveSettings)
+          $('gradientFrom').addEventListener('input', saveSettings)
+          $('gradientTo').addEventListener('input', saveSettings)
+          $('gradientAngle').addEventListener('input', saveSettings)
+          $('bgFit').addEventListener('change', saveSettings)
+          $('bgRepeat').addEventListener('change', saveSettings)
+          $('bgOverlay').addEventListener('input', () => {
+            $('bgOverlayValue').textContent = `${$('bgOverlay').value}%`
+            saveSettings()
+          })
+          $('bgBlur').addEventListener('input', () => {
+            $('bgBlurValue').textContent = `${$('bgBlur').value}px`
+            saveSettings()
+          })
+          $('showLabels').addEventListener('change', saveSettings)
+          for (const radio of document.querySelectorAll('input[name="taskbarAlign"]')) {
+            radio.addEventListener('change', saveSettings)
+          }
+          $('clock24').addEventListener('change', saveSettings)
+
+          $('resetAppearance').addEventListener('click', () => {
+            const config = normalize(null)
+            config.taskbar = readForm().taskbar
+            fillForm(config)
+            ctx.saveSettings(config)
+            ctx.notify('外观已恢复默认', 'success')
+          })
+          $('resetTaskbar').addEventListener('click', () => {
+            const config = readForm()
+            config.taskbar = normalize(null).taskbar
+            fillForm(config)
+            ctx.saveSettings(config)
+            ctx.notify('任务栏已恢复默认', 'success')
+          })
+        }
+
+        function listKeys(prefix) {
+          const keys = []
+          try {
+            for (let i = 0; i < localStorage.length; i += 1) {
+              const key = localStorage.key(i)
+              if (key && key.startsWith(prefix)) {
+                keys.push(key)
+              }
+            }
+          } catch (e) {}
+          return keys
+        }
+
+        function collectData() {
+          const data = {}
+          for (const key of listKeys('webos:')) {
+            if (!key.startsWith('webos:backup:')) {
+              data[key] = localStorage.getItem(key)
+            }
+          }
+          return data
+        }
+
+        function buildBackup() {
+          return {
+            format: 'webos-backup',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            data: collectData()
+          }
+        }
+
+        function exportData() {
+          const backup = buildBackup()
+          downloadFile(`webos-backup-${formatStamp(new Date())}.json`, JSON.stringify(backup, null, 2), 'application/json')
+          ctx.notify('已导出备份', 'success')
+        }
+
+        function validateBackup(backup) {
+          if (!backup || typeof backup !== 'object' || Array.isArray(backup)) {
+            throw new Error('文件内容不是有效的备份对象')
+          }
+          if (backup.format !== 'webos-backup') {
+            throw new Error('不是 WebOS 备份文件')
+          }
+          if (backup.version !== 1) {
+            throw new Error(`不支持的备份版本：${backup.version}`)
+          }
+          if (!backup.data || typeof backup.data !== 'object' || Array.isArray(backup.data)) {
+            throw new Error('备份数据格式不正确')
+          }
+          const keys = Object.keys(backup.data)
+          if (!keys.length) {
+            throw new Error('备份数据为空')
+          }
+          for (const key of keys) {
+            if (!key.startsWith('webos:') || key.startsWith('webos:backup:')) {
+              throw new Error(`备份包含非法键：${key}`)
+            }
+            if (typeof backup.data[key] !== 'string') {
+              throw new Error(`备份数据值必须是字符串：${key}`)
+            }
+          }
+          const size = new Blob([JSON.stringify(backup)]).size
+          if (size > 4 * 1024 * 1024) {
+            throw new Error('备份文件超过 4MB')
+          }
+          return keys
+        }
+
+        function backupCurrent() {
+          for (const key of listKeys('webos:backup:')) {
+            removeLS(key)
+          }
+          const saved = saveLS(`webos:backup:${Date.now()}`, JSON.stringify(buildBackup()))
+          if (!saved) {
+            throw new Error('浏览器存储空间不足，无法创建导入前备份')
+          }
+        }
+
+        function restoreLatestBackup() {
+          const keys = listKeys('webos:backup:').sort()
+          if (!keys.length) {
+            return false
+          }
+          const backup = parseJSON(loadLS(keys[keys.length - 1]), null)
+          if (!backup) {
+            return false
+          }
+          const imported = validateBackup(backup)
+          applyImportedData(backup.data, imported, '已恢复上一份备份')
+          return true
+        }
+
+        function applyImportedData(data, keys, message) {
+          if (!window.confirm(`将覆盖当前数据（共 ${keys.length} 项）并刷新页面，是否继续？`)) {
+            return
+          }
+          let backup
+          try {
+            backupCurrent()
+            backup = parseJSON(loadLS(listKeys('webos:backup:')[0]), null)
+          } catch (e) {
+            ctx.notify(e.message, 'error')
+            return
+          }
+          try {
+            for (const key of listKeys('webos:')) {
+              if (!key.startsWith('webos:backup:')) {
+                removeLS(key)
+              }
+            }
+            for (const key of keys) {
+              if (!saveLS(key, data[key])) {
+                throw new Error('浏览器存储空间不足，导入失败')
+              }
+            }
+          } catch (e) {
+            if (backup && backup.data) {
+              for (const key of listKeys('webos:')) {
+                if (!key.startsWith('webos:backup:')) {
+                  removeLS(key)
+                }
+              }
+              for (const key of Object.keys(backup.data)) {
+                saveLS(key, backup.data[key])
+              }
+            }
+            ctx.notify(e.message, 'error')
+            return
+          }
+          ctx.notify(message, 'success')
+          ctx.reload(message)
+        }
+
+        $('exportBtn').addEventListener('click', exportData)
+
+        $('importBtn').addEventListener('click', () => $('importFile').click())
+        $('importFile').addEventListener('change', event => {
+          const file = event.target.files[0]
+          event.target.value = ''
+          if (!file) {
+            return
+          }
+          const reader = new FileReader()
+          reader.onload = () => {
+            let backup
+            try {
+              backup = JSON.parse(String(reader.result))
+            } catch (e) {
+              ctx.notify('文件不是有效的 JSON', 'error')
+              return
+            }
+            let keys
+            try {
+              keys = validateBackup(backup)
+            } catch (e) {
+              ctx.notify(e.message, 'error')
+              return
+            }
+            const exported = backup.exportedAt ? new Date(backup.exportedAt).toLocaleString() : '未知'
+            if (!window.confirm(`备份时间：${exported}\n包含 ${keys.length} 项数据。\n\n将覆盖当前数据并刷新页面，是否继续？`)) {
+              return
+            }
+            applyImportedData(backup.data, keys, '导入完成')
+          }
+          reader.onerror = () => ctx.notify('文件读取失败', 'error')
+          reader.readAsText(file, 'utf-8')
+        })
+
+        $('restoreBtn').addEventListener('click', () => {
+          if (!listKeys('webos:backup:').length) {
+            ctx.notify('没有可恢复的备份', 'error')
+            return
+          }
+          restoreLatestBackup()
+        })
+
+        $('clearDataBtn').addEventListener('click', () => {
+          if (!window.confirm('将删除本机全部 WebOS 数据并刷新页面，操作不可撤销，是否继续？')) {
+            return
+          }
+          for (const key of listKeys('webos:')) {
+            removeLS(key)
+          }
+          ctx.notify('已清除全部数据', 'success')
+          ctx.reload('清除数据')
+        })
+
+        bindControls()
+        fillForm(normalize(parseJSON(ctx.readGlobal('webos:settings'), null)))
+      })
+    })
+  </script>
+</body>
+
+</html>

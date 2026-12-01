@@ -1,0 +1,248 @@
+:root {
+  --bg: #1e1e1e;
+  --bg-2: #2d2d2d;
+  --bg-3: #252526;
+  --bg-title: #323233;
+  --bg-hover: #505050;
+  --border: #3c3c3c;
+  --text: #cccccc;
+  --text-bright: #ffffff;
+  --text-dim: #858585;
+  --accent: #007acc;
+  --accent-hover: #1a8ad4;
+  --success: #6a9955;
+  --danger: #f44747;
+  --run-green: #388a34;
+  --run-green-hover: #45a041;
+  --mono-font: 'Fira Code', 'Consolas', 'Courier New', monospace;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ===== 工具栏 ===== */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 40px;
+  flex-shrink: 0;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--bg-3);
+}
+
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border: none;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text-bright);
+  background: var(--bg-hover);
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.toolbar-btn:hover:not(:disabled) {
+  background: #6a6a6a;
+}
+
+.toolbar-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.toolbar-btn.run-btn {
+  background: var(--run-green);
+}
+
+.toolbar-btn.run-btn:hover:not(:disabled) {
+  background: var(--run-green-hover);
+}
+
+.toolbar-btn.primary-btn {
+  background: var(--accent);
+}
+
+.toolbar-btn.primary-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.toolbar-btn.toggled {
+  background: #094771;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.toolbar-separator {
+  width: 1px;
+  height: 20px;
+  flex-shrink: 0;
+  margin: 0 4px;
+  background: var(--bg-hover);
+}
+
+.toolbar-spacer {
+  margin-left: auto;
+}
+
+/* ===== 面板头 ===== */
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  font-size: 12px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--bg-3);
+}
+
+.panel-header .tab-active {
+  margin-top: -1px;
+  padding: 4px 16px;
+  color: var(--text-bright);
+  background: var(--bg);
+  border-top: 2px solid var(--accent);
+}
+
+.panel-header .panel-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.panel-action-btn {
+  padding: 2px 6px;
+  font-size: 12px;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: 3px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.panel-action-btn:hover {
+  color: var(--text-bright);
+  background: var(--bg-hover);
+}
+
+/* ===== 状态栏 ===== */
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 24px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  font-size: 12px;
+  color: #ffffff;
+  background: var(--accent);
+}
+
+.status-bar .status-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.status-bar .status-right {
+  margin-left: auto;
+  display: flex;
+  gap: 16px;
+}
+
+/* ===== 通知 ===== */
+.notification {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  z-index: 20000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg-2);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  transform: translateX(calc(100% + 40px));
+  transition: transform 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.notification.show {
+  transform: translateX(0);
+}
+
+.notification.success {
+  border-left-color: var(--success);
+}
+
+.notification.error {
+  border-left-color: var(--danger);
+}
+
+/* ===== 滚动条 ===== */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #424242;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #555555;
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--bg);
+}

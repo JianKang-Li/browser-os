@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>代码运行器</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../shared/app.css">
+  <script src="../../js/utils.js"></script>
+  <script src="../../shared/app-utils.js"></script>
+  <script src="../../shared/find-replace.js"></script>
+</head>
+
+<body class="app-root">
+  <div class="toolbar">
+    <button class="toolbar-btn run-btn" id="runBtn" title="运行代码 (Ctrl+Enter)">运行</button>
+    <button class="toolbar-btn" id="clearBtn" title="清空代码和输出">清空</button>
+    <div class="toolbar-separator"></div>
+    <button class="toolbar-btn" id="copyBtn" title="复制代码">复制</button>
+    <button class="toolbar-btn" id="saveBtn" title="保存草稿 (Ctrl+S)">保存</button>
+    <div class="toolbar-spacer"></div>
+    <button class="toolbar-btn" id="findBtn" title="查找替换 (Ctrl+F)">查找</button>
+  </div>
+
+  <div class="runner-main">
+    <section class="runner-panel editor" id="editorPanel">
+      <div class="panel-header">
+        <div class="tab-active">script.js</div>
+      </div>
+      <div class="code-wrap">
+        <div class="line-numbers" id="lineNumbers"><span>1</span></div>
+        <textarea id="code" class="code-input" spellcheck="false"
+          placeholder="// 在此输入 JavaScript 代码…&#10;// 按 Ctrl+Enter 运行&#10;&#10;console.log('Hello, World!');"></textarea>
+        <div class="code-overlay" id="overlay"></div>
+        <div class="find-panel" id="findPanel"></div>
+      </div>
+    </section>
+
+    <div class="resizer" id="resizer"></div>
+
+    <section class="runner-panel output" id="outputPanel">
+      <div class="panel-header">
+        <div class="tab-active" id="terminalTab">终端</div>
+        <div class="tab-item" id="problemTab">问题</div>
+        <div class="panel-actions">
+          <button class="panel-action-btn" id="clearOutputBtn" title="清空输出">清空</button>
+        </div>
+      </div>
+      <div class="output-area" id="output"><span class="output-empty">运行代码查看输出结果…</span></div>
+    </section>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-item">script.js</div>
+    <div class="status-item" id="lineInfo">行 1, 列 1</div>
+    <div class="status-item" id="charCount">0 字符</div>
+    <div class="status-right">
+      <div class="status-item">JavaScript</div>
+      <div class="status-item">UTF-8</div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      WebOS.init(ctx => {
+        const code = $('code')
+        const output = $('output')
+        const lineNumbers = $('lineNumbers')
+        const overlay = $('overlay')
+        const emptyOutput = '<span class="output-empty">运行代码查看输出结果…</span>'
+        const problemOutput = '<span class="output-empty">静态问题检查暂未实现</span>'
+        const tab = '  '
+        let dirty = false
+        let lastTerminal = emptyOutput
+
+        const find = createFindReplace({
+          textarea: code,
+          host: $('findPanel'),
+          overlay,
+          onReplaceAll: count => ctx.notify(`已替换 ${count} 处`, 'success')
+        })
+
+        const saveDraft = debounce(() => ctx.set('draft', code.value), 500)
+
+        function updateLineNumbers() {
+          const lines = code.value.split('\n').length
+          lineNumbers.innerHTML = Array.from({ length: lines }, (_, i) => `<span>${i + 1}</span>`).join('')
+          lineNumbers.scrollTop = code.scrollTop
+        }
+
+        function updateCursorInfo() {
+          const text = code.value
+          const pos = code.selectionStart
+          const before = text.slice(0, pos)
+          $('lineInfo').textContent = `行 ${before.split('\n').length}, 列 ${pos - before.lastIndexOf('\n')}`
+          $('charCount').textContent = `${text.length} 字符`
+        }
+
+        function syncOverlay() {
+          overlay.scrollTop = code.scrollTop
+          overlay.scrollLeft = code.scrollLeft
+        }
+
+        code.addEventListener('scroll', syncOverlay)
+        code.addEventListener('input', () => {
+          dirty = true
+          ctx.setDirty(true)
+          saveDraft()
+          updateLineNumbers()
+          updateCursorInfo()
+          find.refresh()
+        })
+        code.addEventListener('click', updateCursorInfo)
+        code.addEventListener('keyup', updateCursorInfo)
+
+        function setOutput(html) {
+          output.innerHTML = html
+          output.scrollTop = output.scrollHeight
+        }
+
+        function escapeText(text) {
+          return escapeHtml(text)
+        }
+
+        function formatOutput(args, type) {
+          const prompt = type === 'warn' ? '⚠' : type === 'error' ? '✕' : type === 'result' ? '←' : '›'
+          const className = type === 'error' ? 'output-error' : ''
+          const content = args.map(arg => {
+            if (arg instanceof Error) {
+              return escapeText(arg.message)
+            }
+            if (typeof arg === 'object' && arg !== null) {
+              try {
+                return escapeText(JSON.stringify(arg, null, 2))
+              } catch (e) {
+                return escapeText(String(arg))
+              }
+            }
+            return escapeText(String(arg))
+          }).join(' ')
+          return `<div class="output-line"><span class="output-prompt">${prompt}</span><span class="${className}">${content}</span></div>`
+        }
+
+        function runCode() {
+          const source = code.value.trim()
+          if (!source) {
+            ctx.notify('请输入代码', 'error')
+            return
+          }
+          const originals = { log: console.log, warn: console.warn, error: console.error }
+          let buffer = ''
+          try {
+            for (const method of ['log', 'warn', 'error']) {
+              console[method] = (...args) => {
+                buffer += formatOutput(args, method)
+                originals[method].apply(console, args)
+              }
+            }
+            const result = eval(source)
+            if (result !== undefined && !buffer) {
+              buffer += formatOutput([result], 'result')
+            }
+          } catch (error) {
+            buffer += formatOutput([error], 'error')
+          } finally {
+            Object.assign(console, originals)
+          }
+          lastTerminal = buffer || '<span class="output-empty">（无输出）</span>'
+          setOutput(lastTerminal)
+        }
+
+        function saveDraftNow() {
+          ctx.set('draft', code.value)
+          dirty = false
+          ctx.setDirty(false)
+          ctx.notify('代码已保存', 'success')
+        }
+
+        function clearAll() {
+          code.value = ''
+          ctx.set('draft', '')
+          dirty = false
+          ctx.setDirty(false)
+          lastTerminal = emptyOutput
+          setOutput(emptyOutput)
+          updateLineNumbers()
+          updateCursorInfo()
+          ctx.notify('已清空', 'success')
+        }
+
+        function copyCode() {
+          if (!code.value.trim()) {
+            ctx.notify('无代码可复制', 'error')
+            return
+          }
+          const done = () => ctx.notify('已复制到剪贴板', 'success')
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code.value).then(done, () => ctx.notify('复制失败', 'error'))
+          } else {
+            code.select()
+            document.execCommand('copy')
+            done()
+          }
+        }
+
+        function dealTab(event) {
+          const start = code.selectionStart
+          const end = code.selectionEnd
+          const text = code.value
+          const selection = text.slice(start, end)
+
+          if (event.shiftKey && event.key === 'Tab') {
+            const lines = text.split('\n')
+            const startLine = text.slice(0, start).split('\n').length - 1
+            const endLine = text.slice(0, end).split('\n').length - 1
+            let removed = 0
+            for (let i = startLine; i <= endLine; i += 1) {
+              if (lines[i].startsWith(tab)) {
+                lines[i] = lines[i].slice(tab.length)
+                removed += 1
+              }
+            }
+            code.value = lines.join('\n')
+            const newStart = Math.max(0, start - (startLine === endLine && removed ? tab.length : 0))
+            code.setSelectionRange(newStart, Math.max(newStart, end - removed * tab.length))
+            saveDraft()
+            event.preventDefault()
+            return
+          }
+
+          if (event.key !== 'Tab') {
+            return
+          }
+          if (start === end) {
+            code.value = text.slice(0, start) + tab + text.slice(end)
+            code.setSelectionRange(start + tab.length, start + tab.length)
+          } else if (selection.includes('\n')) {
+            const lines = selection.split('\n')
+            const indented = lines.map(line => tab + line).join('\n')
+            code.value = text.slice(0, start) + indented + text.slice(end)
+            const added = lines.length * tab.length
+            code.setSelectionRange(start, end + added)
+          } else {
+            code.value = text.slice(0, start) + tab + text.slice(end)
+            code.setSelectionRange(start + tab.length, start + tab.length)
+          }
+          saveDraft()
+          event.preventDefault()
+        }
+
+        code.addEventListener('keydown', dealTab)
+        code.addEventListener('keydown', event => {
+          const ctrl = event.ctrlKey || event.metaKey
+          if (ctrl && event.key === 'Enter') {
+            event.preventDefault()
+            runCode()
+          } else if (ctrl && event.key.toLowerCase() === 's') {
+            event.preventDefault()
+            saveDraftNow()
+          } else if (event.key === 'F3' && find.isOpen()) {
+            event.preventDefault()
+          }
+        })
+
+        document.addEventListener('keydown', event => {
+          const ctrl = event.ctrlKey || event.metaKey
+          if (ctrl && (event.key.toLowerCase() === 'f' || event.key.toLowerCase() === 'h')) {
+            event.preventDefault()
+            find.open()
+          }
+        })
+
+        $('runBtn').addEventListener('click', runCode)
+        $('clearBtn').addEventListener('click', clearAll)
+        $('copyBtn').addEventListener('click', copyCode)
+        $('saveBtn').addEventListener('click', saveDraftNow)
+        $('findBtn').addEventListener('click', find.open)
+        $('clearOutputBtn').addEventListener('click', () => {
+          lastTerminal = emptyOutput
+          setOutput(emptyOutput)
+        })
+        $('problemTab').addEventListener('click', () => {
+          $('problemTab').classList.add('active')
+          $('terminalTab').classList.remove('active')
+          setOutput(problemOutput)
+        })
+        $('terminalTab').addEventListener('click', () => {
+          $('terminalTab').classList.add('active')
+          $('problemTab').classList.remove('active')
+          setOutput(lastTerminal)
+        })
+
+        const resizer = $('resizer')
+        resizer.addEventListener('pointerdown', event => {
+          const startY = event.clientY
+          const startHeight = $('outputPanel').offsetHeight
+          const onMove = moveEvent => {
+            const height = clamp(startHeight - (moveEvent.clientY - startY), 60, window.innerHeight - 200)
+            $('outputPanel').style.height = `${height}px`
+          }
+          const onUp = () => {
+            document.removeEventListener('pointermove', onMove)
+            document.removeEventListener('pointerup', onUp)
+            resizer.classList.remove('dragging')
+          }
+          resizer.classList.add('dragging')
+          document.addEventListener('pointermove', onMove)
+          document.addEventListener('pointerup', onUp)
+        })
+
+        window.onHostBeforeClose = () => !dirty || window.confirm('代码有未保存的修改，确定关闭吗？')
+
+        const draft = ctx.get('draft', '')
+        code.value = draft
+        updateLineNumbers()
+        updateCursorInfo()
+        ctx.setTitle('script.js')
+        if (draft) {
+          dirty = false
+          ctx.setDirty(false)
+        }
+      })
+    })
+  </script>
+</body>
+
+</html>

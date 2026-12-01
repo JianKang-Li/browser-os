@@ -1,0 +1,54 @@
+const Bridge = (() => {
+  function init() {
+    window.addEventListener('message', handleMessage)
+  }
+
+  function handleMessage(event) {
+    const win = WM.findBySource(event.source)
+    if (!win) {
+      return
+    }
+    const message = event.data
+    if (!message || typeof message !== 'object') {
+      return
+    }
+    const payload = message.payload || {}
+    switch (message.type) {
+      case 'app:ready':
+        WM.send(win, 'host:init', { instanceId: win.id, appId: win.appId })
+        break
+      case 'app:title':
+        WM.setTitle(win, payload.title)
+        break
+      case 'app:dirty':
+        WM.setDirty(win.id, payload.dirty)
+        break
+      case 'app:focus':
+        WM.focus(win.id)
+        break
+      case 'app:escape':
+        WM.exitAnyFocusMode()
+        break
+      case 'app:notify':
+        notify(payload.message, payload.level)
+        break
+      case 'app:fullscreen':
+        WM.setFocusMode(win.id, Boolean(payload.enabled))
+        break
+      case 'app:settings':
+        applySettings(payload.settings)
+        break
+      case 'app:request-reload':
+        notify(payload.reason || '正在刷新…', 'success')
+        setTimeout(() => window.location.reload(), 600)
+        break
+      case 'app:close-result':
+        WM.confirmClose(win.id, Boolean(payload.ok))
+        break
+      default:
+        break
+    }
+  }
+
+  return { init }
+})()

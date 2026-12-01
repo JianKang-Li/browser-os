@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Token 额度计算</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../shared/app.css">
+  <script src="../../js/utils.js"></script>
+  <script src="../../shared/app-utils.js"></script>
+</head>
+
+<body class="app-root">
+  <div class="toolbar">
+    <button class="toolbar-btn run-btn" id="calcBtn" title="重新计算">计算</button>
+    <button class="toolbar-btn" id="copyBtn" title="复制结果">复制结果</button>
+    <div class="toolbar-spacer"></div>
+    <button class="toolbar-btn" id="clearBtn" title="清空输入">清空</button>
+  </div>
+
+  <div class="form-body">
+    <div class="field">
+      <label for="usedInput">已用 Token 数</label>
+      <div class="input-row">
+        <input id="usedInput" type="number" min="0" step="any" placeholder="如：2.5" autocomplete="off">
+        <span>M（百万）</span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="percentInput">已用额度百分比</label>
+      <div class="input-row">
+        <input id="percentInput" type="number" min="0" max="100" step="any" placeholder="如：12.5" autocomplete="off">
+        <span>%</span>
+      </div>
+    </div>
+    <div class="hint">已用 Token（M）+ 已用百分比 → 满额度总量、剩余可用</div>
+
+    <div class="result-card">
+      <div class="result-big">
+        <span class="result-value" id="totalValue">—</span>
+        <span class="result-unit" id="totalUnit">token</span>
+      </div>
+      <div class="result-detail" id="detail"></div>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-item" id="usedStat">已用：—</div>
+    <div class="status-item" id="totalStat">满额：—</div>
+    <div class="status-right">
+      <div class="status-item">Token 额度</div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      WebOS.init(ctx => {
+        const usedInput = $('usedInput')
+        const percentInput = $('percentInput')
+        const units = [
+          { name: '', factor: 1 },
+          { name: 'K', factor: 1e3 },
+          { name: 'M', factor: 1e6 },
+          { name: 'B', factor: 1e9 },
+          { name: 'T', factor: 1e12 }
+        ]
+
+        function trimNum(value) {
+          if (!isFinite(value)) {
+            return '—'
+          }
+          if (Math.abs(value) >= 10000) {
+            return Math.round(value).toLocaleString('en-US')
+          }
+          return parseFloat(value.toPrecision(4)).toString()
+        }
+
+        function formatAuto(value) {
+          const abs = Math.abs(value)
+          for (let i = units.length - 1; i >= 0; i -= 1) {
+            if (abs >= units[i].factor) {
+              return { num: trimNum(value / units[i].factor), unit: units[i].name }
+            }
+          }
+          return { num: trimNum(value), unit: '' }
+        }
+
+        function quotaText(format) {
+          return `${format.num}${format.unit ? ` ${format.unit}` : ''} token`
+        }
+
+        function readValues() {
+          const usedM = parseFloat(usedInput.value)
+          const percent = parseFloat(percentInput.value)
+          const valid = !isNaN(usedM) && usedM >= 0 && !isNaN(percent) && percent > 0 && percent <= 100
+          return { usedM, percent, valid }
+        }
+
+        function updateQuota() {
+          const { usedM, percent, valid } = readValues()
+          if (!valid) {
+            $('totalValue').textContent = '—'
+            $('totalUnit').textContent = 'token'
+            $('detail').innerHTML = ''
+            $('usedStat').textContent = '已用：—'
+            $('totalStat').textContent = '满额：—'
+            return
+          }
+          const usedRaw = usedM * 1e6
+          const totalRaw = usedRaw * 100 / percent
+          const total = formatAuto(totalRaw)
+          const remain = formatAuto(totalRaw - usedRaw)
+          $('totalValue').textContent = total.num
+          $('totalUnit').textContent = total.unit ? `${total.unit} token` : 'token'
+          $('detail').innerHTML =
+            `<div>已用 Token：<b>${trimNum(usedM)} M（${usedRaw.toLocaleString('en-US')} token）</b></div>` +
+            `<div>已用占比：<b>${trimNum(percent)}%</b></div>` +
+            `<div>满额度总量：<b>${totalRaw.toLocaleString('en-US', { maximumFractionDigits: 2 })} token</b></div>` +
+            `<div>剩余可用：<b>${quotaText(remain)}</b></div>`
+          $('usedStat').textContent = `已用：${trimNum(usedM)} M`
+          $('totalStat').textContent = `满额：${total.num}${total.unit}`
+        }
+
+        const saveDraft = debounce(() => {
+          ctx.setJSON('draft', { used: usedInput.value, percent: percentInput.value })
+        }, 500)
+
+        function copyResult() {
+          const { usedM, percent, valid } = readValues()
+          if (!valid) {
+            ctx.notify('请先输入有效的已用 Token 数和百分比', 'error')
+            return
+          }
+          const usedRaw = usedM * 1e6
+          const totalRaw = usedRaw * 100 / percent
+          const remain = formatAuto(totalRaw - usedRaw)
+          const text =
+            `满额度 Token 总量：${totalRaw.toLocaleString('en-US', { maximumFractionDigits: 2 })} token\n` +
+            `已用 Token：${trimNum(usedM)} M（${usedRaw.toLocaleString('en-US')} token）\n` +
+            `已用占比：${trimNum(percent)}%\n` +
+            `剩余可用：${quotaText(remain)}`
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(
+              () => ctx.notify('已复制结果', 'success'),
+              () => ctx.notify('复制失败', 'error')
+            )
+          } else {
+            ctx.notify('当前浏览器不支持复制', 'error')
+          }
+        }
+
+        $('calcBtn').addEventListener('click', updateQuota)
+        $('copyBtn').addEventListener('click', copyResult)
+        $('clearBtn').addEventListener('click', () => {
+          usedInput.value = ''
+          percentInput.value = ''
+          updateQuota()
+          saveDraft()
+          ctx.notify('已清空', 'success')
+        })
+
+        usedInput.addEventListener('input', () => {
+          saveDraft()
+          updateQuota()
+        })
+        percentInput.addEventListener('input', () => {
+          saveDraft()
+          updateQuota()
+        })
+
+        const draft = ctx.getJSON('draft', null)
+        if (draft) {
+          usedInput.value = draft.used || ''
+          percentInput.value = draft.percent || ''
+        }
+        updateQuota()
+      })
+    })
+  </script>
+</body>
+
+</html>

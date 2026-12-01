@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>记事本</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../shared/app.css">
+  <script src="../../js/utils.js"></script>
+  <script src="../../shared/app-utils.js"></script>
+  <script src="../../shared/find-replace.js"></script>
+</head>
+
+<body class="app-root">
+  <div class="toolbar">
+    <button class="toolbar-btn" id="newBtn" title="新建 (Ctrl+N)">新建</button>
+    <button class="toolbar-btn" id="openBtn" title="打开 (Ctrl+O)">打开</button>
+    <button class="toolbar-btn primary-btn" id="saveBtn" title="保存 (Ctrl+S)">保存</button>
+    <button class="toolbar-btn" id="saveAsBtn" title="另存为 (Ctrl+Shift+S)">另存为</button>
+    <div class="toolbar-separator"></div>
+    <button class="toolbar-btn" id="findBtn" title="查找替换 (Ctrl+F)">查找</button>
+    <button class="toolbar-btn" id="wrapBtn" title="自动换行">换行</button>
+    <button class="toolbar-btn" id="fontDownBtn" title="减小字号 (Ctrl+-)">A-</button>
+    <button class="toolbar-btn" id="fontUpBtn" title="增大字号 (Ctrl+=)">A+</button>
+  </div>
+
+  <div class="editor-area">
+    <textarea id="editor" class="editor-text" spellcheck="false" placeholder="在此输入文本…"></textarea>
+    <div class="find-panel" id="findPanel"></div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-item" id="fileName">未命名</div>
+    <div class="status-item" id="cursorInfo">行 1, 列 1</div>
+    <div class="status-item" id="lineCount">共 1 行</div>
+    <div class="status-item" id="charCount">0 字符</div>
+    <div class="status-right">
+      <div class="status-item">UTF-8</div>
+      <div class="status-item" id="eolInfo">LF</div>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" accept=".txt,.md,.log,.json,.csv,.js,.css,.html,text/*" hidden>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      WebOS.init(ctx => {
+        const editor = $('editor')
+        const meta = ctx.getJSON('meta', { name: '未命名', fontSize: 14, wrap: true })
+        let dirty = false
+        let largeFile = false
+
+        if (typeof meta.fontSize !== 'number' || meta.fontSize < 12 || meta.fontSize > 24) {
+          meta.fontSize = 14
+        }
+        meta.wrap = meta.wrap !== false
+
+        const find = createFindReplace({
+          textarea: editor,
+          host: $('findPanel'),
+          onReplaceAll: count => ctx.notify(`已替换 ${count} 处`, 'success')
+        })
+
+        const saveDraft = debounce(() => {
+          if (largeFile) {
+            return
+          }
+          ctx.set('draft', editor.value)
+          ctx.setJSON('meta', meta)
+        }, 500)
+
+        function markDirty(value) {
+          dirty = value
+          ctx.setDirty(value)
+          updateTitle()
+        }
+
+        function updateTitle() {
+          ctx.setTitle(dirty ? `${meta.name}*` : meta.name)
+        }
+
+        function applyMeta() {
+          editor.style.fontSize = `${meta.fontSize}px`
+          editor.classList.toggle('nowrap', !meta.wrap)
+          editor.setAttribute('wrap', meta.wrap ? 'soft' : 'off')
+          $('wrapBtn').classList.toggle('toggled', !meta.wrap)
+        }
+
+        function updateStats() {
+          const text = editor.value
+          const pos = editor.selectionStart
+          const before = text.slice(0, pos)
+          const line = before.split('\n').length
+          const column = pos - before.lastIndexOf('\n')
+          $('fileName').textContent = meta.name
+          $('cursorInfo').textContent = `行 ${line}, 列 ${column}`
+          $('lineCount').textContent = `共 ${text.split('\n').length} 行`
+          $('charCount').textContent = `${text.length} 字符`
+          $('eolInfo').textContent = text.includes('\r\n') ? 'CRLF' : 'LF'
+        }
+
+        function loadContent(text, name) {
+          editor.value = text
+          meta.name = name
+          largeFile = text.length > 5 * 1024 * 1024
+          if (largeFile) {
+            ctx.notify('文件超过 5MB，已关闭自动草稿', 'error')
+          }
+          markDirty(false)
+          applyMeta()
+          updateStats()
+          saveDraft()
+          editor.focus()
+          editor.setSelectionRange(0, 0)
+        }
+
+        function save() {
+          if (!editor.value.trim()) {
+            ctx.notify('内容为空，无需保存', 'error')
+            return
+          }
+          const name = meta.name.endsWith('.txt') ? meta.name : `${meta.name}.txt`
+          downloadFile(name, editor.value, 'text/plain;charset=utf-8')
+          ctx.set('draft', editor.value)
+          ctx.setJSON('meta', meta)
+          markDirty(false)
+          ctx.notify(`已保存为 ${name}`, 'success')
+        }
+
+        function saveAs() {
+          const input = window.prompt('文件名', meta.name)
+          if (input === null) {
+            return
+          }
+          const name = input.trim()
+          if (!name) {
+            ctx.notify('文件名不能为空', 'error')
+            return
+          }
+          meta.name = name.replace(/[\\/:*?"<>|]/g, '_')
+          save()
+        }
+
+        function newFile() {
+          if (dirty && !window.confirm('当前内容尚未保存到文件，确定新建吗？')) {
+            return
+          }
+          loadContent('', '未命名')
+          ctx.notify('已新建', 'success')
+        }
+
+        function openFile() {
+          $('fileInput').click()
+        }
+
+        $('fileInput').addEventListener('change', event => {
+          const file = event.target.files[0]
+          if (!file) {
+            return
+          }
+          const reader = new FileReader()
+          reader.onload = () => loadContent(String(reader.result), file.name)
+          reader.onerror = () => ctx.notify('文件读取失败', 'error')
+          reader.readAsText(file, 'utf-8')
+          event.target.value = ''
+        })
+
+        editor.addEventListener('input', () => {
+          markDirty(true)
+          updateStats()
+          saveDraft()
+          find.refresh()
+        })
+        editor.addEventListener('click', updateStats)
+        editor.addEventListener('keyup', updateStats)
+        editor.addEventListener('select', updateStats)
+
+        $('newBtn').addEventListener('click', newFile)
+        $('openBtn').addEventListener('click', openFile)
+        $('saveBtn').addEventListener('click', save)
+        $('saveAsBtn').addEventListener('click', saveAs)
+        $('findBtn').addEventListener('click', find.open)
+        $('wrapBtn').addEventListener('click', () => {
+          meta.wrap = !meta.wrap
+          applyMeta()
+          saveDraft()
+        })
+        $('fontUpBtn').addEventListener('click', () => changeFont(1))
+        $('fontDownBtn').addEventListener('click', () => changeFont(-1))
+
+        function changeFont(delta) {
+          meta.fontSize = clamp(meta.fontSize + delta, 12, 24)
+          applyMeta()
+          saveDraft()
+        }
+
+        document.addEventListener('keydown', event => {
+          const ctrl = event.ctrlKey || event.metaKey
+          if (!ctrl) {
+            if (event.key === 'F3') {
+              event.preventDefault()
+              find.open()
+            }
+            return
+          }
+          const key = event.key.toLowerCase()
+          if (key === 's' && event.shiftKey) {
+            event.preventDefault()
+            saveAs()
+          } else if (key === 's') {
+            event.preventDefault()
+            save()
+          } else if (key === 'o') {
+            event.preventDefault()
+            openFile()
+          } else if (key === 'n') {
+            event.preventDefault()
+            newFile()
+          } else if (key === 'f' || key === 'h') {
+            event.preventDefault()
+            find.open()
+          } else if (key === '=' || key === '+') {
+            event.preventDefault()
+            changeFont(1)
+          } else if (key === '-') {
+            event.preventDefault()
+            changeFont(-1)
+          } else if (key === '0') {
+            event.preventDefault()
+            meta.fontSize = 14
+            applyMeta()
+            saveDraft()
+          }
+        })
+
+        window.onHostBeforeClose = () => !dirty || window.confirm('当前内容尚未保存到文件，确定关闭吗？')
+
+        const draft = ctx.get('draft', '')
+        if (draft) {
+          loadContent(draft, meta.name)
+          markDirty(false)
+        } else {
+          applyMeta()
+          updateStats()
+          updateTitle()
+          saveDraft()
+        }
+      })
+    })
+  </script>
+</body>
+
+</html>
