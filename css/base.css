@@ -61,9 +61,10 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 12px;
-  height: 40px;
+  padding: 5px 12px;
+  min-height: 40px;
   flex-shrink: 0;
+  flex-wrap: wrap;
   background: var(--bg-2);
   border-bottom: 1px solid var(--bg-3);
 }

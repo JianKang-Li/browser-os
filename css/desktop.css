@@ -29,11 +29,13 @@ body.desktop-root {
   position: fixed;
   top: 16px;
   left: 16px;
+  bottom: 64px;
   z-index: 2;
   display: grid;
   grid-template-columns: 88px;
   gap: 6px;
   align-content: start;
+  overflow-y: auto;
 }
 
 .desktop-icon {

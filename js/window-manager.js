@@ -106,7 +106,7 @@ const WM = (() => {
       focus(id)
       return windows.get(id)
     }
-    const win = { id, appId, app, title: '', dirty: false, state: 'normal', prevState: 'normal', z: 0 }
+    const win = { id, appId, app, fileId: options.fileId || null, title: '', dirty: false, state: 'normal', prevState: 'normal', z: 0 }
     const el = document.createElement('div')
     el.className = 'window'
     el.dataset.id = id
@@ -441,6 +441,9 @@ const WM = (() => {
     if (!win) {
       return
     }
+    if (win.pendingClose) {
+      return
+    }
     if (!win.dirty) {
       destroy(win)
       return
@@ -449,6 +452,14 @@ const WM = (() => {
     send(win, 'host:before-close', { reason: 'dirty' })
     clearTimeout(win.closeTimer)
     win.closeTimer = setTimeout(() => destroy(win), 500)
+  }
+
+  function holdClose(id) {
+    const win = windows.get(id)
+    if (!win || !win.pendingClose) {
+      return
+    }
+    clearTimeout(win.closeTimer)
   }
 
   function confirmClose(id, ok) {
@@ -534,6 +545,7 @@ const WM = (() => {
     open,
     close,
     confirmClose,
+    holdClose,
     closeAll,
     focus,
     minimize,

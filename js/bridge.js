@@ -15,7 +15,7 @@ const Bridge = (() => {
     const payload = message.payload || {}
     switch (message.type) {
       case 'app:ready':
-        WM.send(win, 'host:init', { instanceId: win.id, appId: win.appId })
+        WM.send(win, 'host:init', { instanceId: win.id, appId: win.appId, fileId: win.fileId })
         break
       case 'app:title':
         WM.setTitle(win, payload.title)
@@ -44,6 +44,9 @@ const Bridge = (() => {
         break
       case 'app:close-result':
         WM.confirmClose(win.id, Boolean(payload.ok))
+        break
+      case 'app:close-pending':
+        WM.holdClose(win.id)
         break
       default:
         break

@@ -6,6 +6,7 @@
   const ctx = {
     instanceId: '',
     appId: '',
+    openFileId: '',
     key(name) {
       return `webos:${ctx.appId}:${ctx.instanceId}:${name}`
     },
@@ -62,6 +63,7 @@
     delivered = true
     ctx.instanceId = initPayload.instanceId
     ctx.appId = initPayload.appId
+    ctx.openFileId = initPayload.fileId || ''
     initCallback(ctx)
   }
 
@@ -76,17 +78,26 @@
     const payload = message.payload || {}
     switch (message.type) {
       case 'host:init':
-        initPayload = { instanceId: payload.instanceId, appId: payload.appId }
+        initPayload = { instanceId: payload.instanceId, appId: payload.appId, fileId: payload.fileId || '' }
         deliver()
         break
       case 'host:before-close': {
-        let ok = true
+        let result = true
         try {
-          ok = typeof window.onHostBeforeClose === 'function' ? window.onHostBeforeClose() : true
+          result = typeof window.onHostBeforeClose === 'function' ? window.onHostBeforeClose() : true
         } catch (e) {
-          ok = true
+          result = true
         }
-        ctx.post('app:close-result', { ok: Boolean(ok) })
+        if (result && typeof result.then === 'function') {
+          // 需要用户确认时先告知宿主进入等待，避免 500ms 兜底超时直接关窗
+          ctx.post('app:close-pending')
+          result.then(
+            ok => ctx.post('app:close-result', { ok: Boolean(ok) }),
+            () => ctx.post('app:close-result', { ok: false })
+          )
+          break
+        }
+        ctx.post('app:close-result', { ok: Boolean(result) })
         break
       }
       case 'host:fullscreen-change':

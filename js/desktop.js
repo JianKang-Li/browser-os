@@ -4,6 +4,9 @@ let notifyTimer = null
 let clockTimer = null
 let menuCloseTimer = null
 
+const fileStore = FileStore.create()
+const FILE_ICON = '<svg viewBox="0 0 24 24"><path d="M13,9V3.5L18.5,9M6,2H14L20,8V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V4C4,2.89 4.89,2 6,2M8,13H16V15H8V13M8,17H16V19H8V17Z"/></svg>'
+
 function defaultSettings() {
   return {
     version: 1,
@@ -151,11 +154,7 @@ function renderIcons() {
     button.title = app.name
     button.dataset.appId = app.id
     button.innerHTML = `${app.icon}<span>${app.name}</span>`
-    button.addEventListener('click', () => {
-      for (const item of wrap.children) {
-        item.classList.toggle('selected', item === button)
-      }
-    })
+    button.addEventListener('click', () => selectIcon(button))
     button.addEventListener('dblclick', () => WM.open(app.id))
     button.addEventListener('contextmenu', event => {
       event.preventDefault()
@@ -163,6 +162,94 @@ function renderIcons() {
     })
     wrap.appendChild(button)
   }
+  for (const file of fileStore.list()) {
+    const button = document.createElement('button')
+    button.className = 'desktop-icon'
+    button.title = file.name
+    button.dataset.fileId = file.id
+    button.innerHTML = `${FILE_ICON}<span>${escapeHtml(file.name)}</span>`
+    button.addEventListener('click', () => selectIcon(button))
+    button.addEventListener('dblclick', () => openFileWith(file, defaultAppFor(file)))
+    button.addEventListener('contextmenu', event => {
+      event.preventDefault()
+      showContextMenu(event.clientX, event.clientY, fileMenuItems(file))
+    })
+    wrap.appendChild(button)
+  }
+}
+
+function selectIcon(button) {
+  for (const item of $('desktopIcons').children) {
+    item.classList.toggle('selected', item === button)
+  }
+}
+
+function defaultAppFor(file) {
+  return /\.js$/i.test(file.name) ? 'js-runner' : 'notepad'
+}
+
+function openFileWith(file, appId) {
+  WM.open(appId, { fileId: file.id })
+}
+
+function fileMenuItems(file) {
+  return [
+    { label: '用记事本打开', action: () => openFileWith(file, 'notepad') },
+    { label: '用代码运行器打开', action: () => openFileWith(file, 'js-runner') },
+    { label: '下载', action: () => downloadFileEntry(file) },
+    { separator: true },
+    { label: '重命名', action: () => renameFile(file) },
+    { label: '删除', action: () => deleteFile(file), danger: true }
+  ]
+}
+
+function mimeTypeFor(name) {
+  const dot = name.lastIndexOf('.')
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+  const types = {
+    js: 'text/javascript;charset=utf-8',
+    json: 'application/json;charset=utf-8',
+    md: 'text/markdown;charset=utf-8',
+    html: 'text/html;charset=utf-8',
+    css: 'text/css;charset=utf-8',
+    csv: 'text/csv;charset=utf-8',
+    txt: 'text/plain;charset=utf-8'
+  }
+  return types[ext] || 'text/plain;charset=utf-8'
+}
+
+function downloadFileEntry(file) {
+  downloadFile(file.name, file.content, mimeTypeFor(file.name))
+  notify(`已下载 ${file.name}`, 'success')
+}
+
+async function renameFile(file) {
+  const dot = file.name.lastIndexOf('.')
+  const suffix = dot > 0 ? file.name.slice(dot) : ''
+  const input = await Dialog.prompt('请输入新的文件名（可自定义后缀）', file.name, { title: '重命名' })
+  if (input === null) {
+    return
+  }
+  const result = fileStore.rename(file.id, FileStore.cleanName(input, suffix))
+  if (!result.ok) {
+    notify(result.error, 'error')
+    return
+  }
+  renderIcons()
+  notify(`已重命名为 ${result.file.name}`, 'success')
+}
+
+async function deleteFile(file) {
+  const confirmed = await Dialog.confirm(`确定删除文件「${file.name}」吗？删除后不可恢复。`, { title: '删除文件', okText: '删除', danger: true })
+  if (!confirmed) {
+    return
+  }
+  if (!fileStore.remove(file.id)) {
+    notify('删除失败，浏览器存储不可用', 'error')
+    return
+  }
+  renderIcons()
+  notify(`已删除 ${file.name}`, 'success')
 }
 
 function renderStartMenu() {
@@ -410,6 +497,9 @@ function bindEvents() {
     $('fullscreenBtn').classList.toggle('active', Boolean(document.fullscreenElement))
   })
   document.addEventListener('keydown', event => {
+    if (Dialog.isOpen()) {
+      return
+    }
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
       event.preventDefault()
       const activeWin = WM.get(WM.activeId)
@@ -444,6 +534,11 @@ function bindEvents() {
   $('taskbarMenu').addEventListener('mouseenter', () => clearTimeout(menuCloseTimer))
   $('taskbarMenu').addEventListener('mouseleave', scheduleTaskbarMenuClose)
   window.addEventListener('resize', updateClock)
+  window.addEventListener('storage', event => {
+    if (event.key === 'webos:files') {
+      renderIcons()
+    }
+  })
 }
 
 async function toggleBrowserFullscreen() {

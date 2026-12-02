@@ -5,11 +5,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>代码运行器</title>
-  <link rel="stylesheet" href="../../css/base.css">
-  <link rel="stylesheet" href="../../shared/app.css">
-  <script src="../../js/utils.js"></script>
-  <script src="../../shared/app-utils.js"></script>
-  <script src="../../shared/find-replace.js"></script>
+  <link rel="stylesheet" href="../../css/base.css?v=5">
+  <link rel="stylesheet" href="../../shared/app.css?v=5">
+  <link rel="stylesheet" href="../../shared/dialog.css?v=5">
+  <script src="../../js/utils.js?v=5"></script>
+  <script src="../../shared/dialog.js?v=5"></script>
+  <script src="../../shared/app-utils.js?v=5"></script>
+  <script src="../../shared/file-manager.js?v=5"></script>
+  <script src="../../shared/find-replace.js?v=5"></script>
 </head>
 
 <body class="app-root">
@@ -18,7 +21,10 @@
     <button class="toolbar-btn" id="clearBtn" title="清空代码和输出">清空</button>
     <div class="toolbar-separator"></div>
     <button class="toolbar-btn" id="copyBtn" title="复制代码">复制</button>
-    <button class="toolbar-btn" id="saveBtn" title="保存草稿 (Ctrl+S)">保存</button>
+    <button class="toolbar-btn" id="openBtn" title="打开文件库中的文件 (Ctrl+O)">打开</button>
+    <button class="toolbar-btn primary-btn" id="saveBtn" title="保存到文件库 (Ctrl+S)">保存</button>
+    <button class="toolbar-btn" id="saveAsBtn" title="另存为新文件 (Ctrl+Shift+S)">另存为</button>
+    <button class="toolbar-btn" id="exportBtn" title="导出为文本文件（下载）">导出</button>
     <div class="toolbar-spacer"></div>
     <button class="toolbar-btn" id="findBtn" title="查找替换 (Ctrl+F)">查找</button>
   </div>
@@ -26,7 +32,7 @@
   <div class="runner-main">
     <section class="runner-panel editor" id="editorPanel">
       <div class="panel-header">
-        <div class="tab-active">script.js</div>
+        <div class="tab-active" id="fileNameTab">script.js</div>
       </div>
       <div class="code-wrap">
         <div class="line-numbers" id="lineNumbers"><span>1</span></div>
@@ -52,7 +58,7 @@
   </div>
 
   <div class="status-bar">
-    <div class="status-item">script.js</div>
+    <div class="status-item" id="statusFile">script.js</div>
     <div class="status-item" id="lineInfo">行 1, 列 1</div>
     <div class="status-item" id="charCount">0 字符</div>
     <div class="status-right">
@@ -60,6 +66,8 @@
       <div class="status-item">UTF-8</div>
     </div>
   </div>
+
+  <input type="file" id="fileInput" accept=".js,.txt,.json,.md,text/*" hidden>
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -71,8 +79,15 @@
         const emptyOutput = '<span class="output-empty">运行代码查看输出结果…</span>'
         const problemOutput = '<span class="output-empty">静态问题检查暂未实现</span>'
         const tab = '  '
+        const store = FileStore.create('.js')
+        const meta = ctx.getJSON('meta', { name: 'script.js', fileId: null })
+        let fileId = meta.fileId && store.get(meta.fileId) ? meta.fileId : null
         let dirty = false
         let lastTerminal = emptyOutput
+
+        if (!meta.name) {
+          meta.name = 'script.js'
+        }
 
         const find = createFindReplace({
           textarea: code,
@@ -81,7 +96,35 @@
           onReplaceAll: count => ctx.notify(`已替换 ${count} 处`, 'success')
         })
 
-        const saveDraft = debounce(() => ctx.set('draft', code.value), 500)
+        const saveDraft = debounce(() => {
+          meta.fileId = fileId
+          ctx.set('draft', code.value)
+          ctx.setJSON('meta', meta)
+        }, 500)
+
+        function updateLabels() {
+          $('fileNameTab').textContent = meta.name
+          $('statusFile').textContent = meta.name
+          ctx.setTitle(dirty ? `${meta.name}*` : meta.name)
+        }
+
+        function markDirty(value) {
+          dirty = value
+          ctx.setDirty(value)
+          updateLabels()
+        }
+
+        function loadContent(text, name, id) {
+          code.value = text
+          meta.name = name
+          fileId = id
+          markDirty(false)
+          updateLineNumbers()
+          updateCursorInfo()
+          saveDraft()
+          code.focus()
+          code.setSelectionRange(0, 0)
+        }
 
         function updateLineNumbers() {
           const lines = code.value.split('\n').length
@@ -104,8 +147,7 @@
 
         code.addEventListener('scroll', syncOverlay)
         code.addEventListener('input', () => {
-          dirty = true
-          ctx.setDirty(true)
+          markDirty(true)
           saveDraft()
           updateLineNumbers()
           updateCursorInfo()
@@ -119,25 +161,21 @@
           output.scrollTop = output.scrollHeight
         }
 
-        function escapeText(text) {
-          return escapeHtml(text)
-        }
-
         function formatOutput(args, type) {
           const prompt = type === 'warn' ? '⚠' : type === 'error' ? '✕' : type === 'result' ? '←' : '›'
           const className = type === 'error' ? 'output-error' : ''
           const content = args.map(arg => {
             if (arg instanceof Error) {
-              return escapeText(arg.message)
+              return escapeHtml(arg.message)
             }
             if (typeof arg === 'object' && arg !== null) {
               try {
-                return escapeText(JSON.stringify(arg, null, 2))
+                return escapeHtml(JSON.stringify(arg, null, 2))
               } catch (e) {
-                return escapeText(String(arg))
+                return escapeHtml(String(arg))
               }
             }
-            return escapeText(String(arg))
+            return escapeHtml(String(arg))
           }).join(' ')
           return `<div class="output-line"><span class="output-prompt">${prompt}</span><span class="${className}">${content}</span></div>`
         }
@@ -170,18 +208,99 @@
           setOutput(lastTerminal)
         }
 
-        function saveDraftNow() {
-          ctx.set('draft', code.value)
-          dirty = false
-          ctx.setDirty(false)
-          ctx.notify('代码已保存', 'success')
+        async function save() {
+          if (!fileId) {
+            await saveAs()
+            return
+          }
+          const result = store.save(fileId, code.value)
+          if (!result.ok) {
+            if (result.error === '文件不存在') {
+              fileId = null
+              await saveAs()
+              return
+            }
+            ctx.notify(result.error, 'error')
+            return
+          }
+          meta.name = result.file.name
+          markDirty(false)
+          updateLabels()
+          saveDraft()
+          ctx.notify(`已保存到 ${meta.name}`, 'success')
         }
+
+        async function saveAs() {
+          const input = await Dialog.prompt('文件名（可自定义后缀）', meta.name, { title: '另存为' })
+          if (input === null) {
+            return
+          }
+          const result = store.create(input, code.value)
+          if (!result.ok) {
+            ctx.notify(result.error, 'error')
+            return
+          }
+          meta.name = result.file.name
+          fileId = result.file.id
+          markDirty(false)
+          updateLabels()
+          saveDraft()
+          ctx.notify(`已另存为 ${meta.name}`, 'success')
+        }
+
+        function exportFile() {
+          if (!code.value.trim()) {
+            ctx.notify('内容为空，无需导出', 'error')
+            return
+          }
+          const name = FileStore.cleanName(meta.name, '.js')
+          downloadFile(name, code.value, 'text/plain;charset=utf-8')
+          ctx.notify(`已导出 ${name}`, 'success')
+        }
+
+        function openFile() {
+          FileStore.openPicker({
+            store,
+            currentId: fileId,
+            async onOpen(file) {
+              if (dirty && !(await Dialog.confirm(`代码尚未保存，确定打开「${file.name}」吗？`, { title: '打开文件', okText: '打开' }))) {
+                return false
+              }
+              loadContent(file.content, file.name, file.id)
+              return true
+            },
+            onChange() {
+              const file = fileId ? store.get(fileId) : null
+              meta.name = file ? file.name : 'script.js'
+              fileId = file ? fileId : null
+              updateLabels()
+              saveDraft()
+            },
+            onImport() {
+              $('fileInput').click()
+            }
+          })
+        }
+
+        $('fileInput').addEventListener('change', event => {
+          const file = event.target.files[0]
+          if (!file) {
+            return
+          }
+          const reader = new FileReader()
+          reader.onload = () => loadContent(String(reader.result), file.name, null)
+          reader.onerror = () => ctx.notify('文件读取失败', 'error')
+          reader.readAsText(file, 'utf-8')
+          event.target.value = ''
+        })
 
         function clearAll() {
           code.value = ''
-          ctx.set('draft', '')
-          dirty = false
-          ctx.setDirty(false)
+          fileId = null
+          meta.name = 'script.js'
+          markDirty(false)
+          updateLabels()
+          saveDraft()
           lastTerminal = emptyOutput
           setOutput(emptyOutput)
           updateLineNumbers()
@@ -251,19 +370,31 @@
 
         code.addEventListener('keydown', dealTab)
         code.addEventListener('keydown', event => {
+          if (FileStore.isOpen() || Dialog.isOpen()) {
+            return
+          }
           const ctrl = event.ctrlKey || event.metaKey
           if (ctrl && event.key === 'Enter') {
             event.preventDefault()
             runCode()
+          } else if (ctrl && event.key.toLowerCase() === 's' && event.shiftKey) {
+            event.preventDefault()
+            saveAs()
           } else if (ctrl && event.key.toLowerCase() === 's') {
             event.preventDefault()
-            saveDraftNow()
+            save()
+          } else if (ctrl && event.key.toLowerCase() === 'o') {
+            event.preventDefault()
+            openFile()
           } else if (event.key === 'F3' && find.isOpen()) {
             event.preventDefault()
           }
         })
 
         document.addEventListener('keydown', event => {
+          if (FileStore.isOpen() || Dialog.isOpen()) {
+            return
+          }
           const ctrl = event.ctrlKey || event.metaKey
           if (ctrl && (event.key.toLowerCase() === 'f' || event.key.toLowerCase() === 'h')) {
             event.preventDefault()
@@ -274,7 +405,10 @@
         $('runBtn').addEventListener('click', runCode)
         $('clearBtn').addEventListener('click', clearAll)
         $('copyBtn').addEventListener('click', copyCode)
-        $('saveBtn').addEventListener('click', saveDraftNow)
+        $('openBtn').addEventListener('click', openFile)
+        $('saveBtn').addEventListener('click', save)
+        $('saveAsBtn').addEventListener('click', saveAs)
+        $('exportBtn').addEventListener('click', exportFile)
         $('findBtn').addEventListener('click', find.open)
         $('clearOutputBtn').addEventListener('click', () => {
           lastTerminal = emptyOutput
@@ -309,16 +443,38 @@
           document.addEventListener('pointerup', onUp)
         })
 
-        window.onHostBeforeClose = () => !dirty || window.confirm('代码有未保存的修改，确定关闭吗？')
+        window.onHostBeforeClose = () => !dirty
+          || Dialog.confirm('代码有未保存的修改，确定关闭吗？', { title: '关闭窗口', okText: '关闭' })
+
+        window.addEventListener('storage', event => {
+          if (event.key !== 'webos:files') {
+            return
+          }
+          if (!fileId) {
+            return
+          }
+          const file = store.get(fileId)
+          meta.name = file ? file.name : 'script.js'
+          fileId = file ? fileId : null
+          updateLabels()
+          saveDraft()
+        })
 
         const draft = ctx.get('draft', '')
-        code.value = draft
-        updateLineNumbers()
-        updateCursorInfo()
-        ctx.setTitle('script.js')
-        if (draft) {
-          dirty = false
-          ctx.setDirty(false)
+        const pending = ctx.openFileId ? store.get(ctx.openFileId) : null
+        if (pending) {
+          loadContent(pending.content, pending.name, pending.id)
+        } else {
+          code.value = draft
+          updateLineNumbers()
+          updateCursorInfo()
+          updateLabels()
+          if (draft && fileId) {
+            const file = store.get(fileId)
+            if (file && file.content !== draft) {
+              markDirty(true)
+            }
+          }
         }
       })
     })

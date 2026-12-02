@@ -5,10 +5,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>设置</title>
-  <link rel="stylesheet" href="../../css/base.css">
-  <link rel="stylesheet" href="../../shared/app.css">
-  <script src="../../js/utils.js"></script>
-  <script src="../../shared/app-utils.js"></script>
+  <link rel="stylesheet" href="../../css/base.css?v=5">
+  <link rel="stylesheet" href="../../shared/app.css?v=5">
+  <link rel="stylesheet" href="../../shared/dialog.css?v=5">
+  <script src="../../js/utils.js?v=5"></script>
+  <script src="../../shared/dialog.js?v=5"></script>
+  <script src="../../shared/app-utils.js?v=5"></script>
 </head>
 
 <body class="app-root">
@@ -428,7 +430,7 @@
           }
         }
 
-        function restoreLatestBackup() {
+        async function restoreLatestBackup() {
           const keys = listKeys('webos:backup:').sort()
           if (!keys.length) {
             return false
@@ -438,12 +440,16 @@
             return false
           }
           const imported = validateBackup(backup)
-          applyImportedData(backup.data, imported, '已恢复上一份备份')
+          await applyImportedData(backup.data, imported, '已恢复上一份备份')
           return true
         }
 
-        function applyImportedData(data, keys, message) {
-          if (!window.confirm(`将覆盖当前数据（共 ${keys.length} 项）并刷新页面，是否继续？`)) {
+        async function applyImportedData(data, keys, message) {
+          const confirmed = await Dialog.confirm(
+            `将覆盖当前数据（共 ${keys.length} 项）并刷新页面，是否继续？`,
+            { title: '导入数据', okText: '覆盖并导入', danger: true }
+          )
+          if (!confirmed) {
             return
           }
           let backup
@@ -493,7 +499,7 @@
             return
           }
           const reader = new FileReader()
-          reader.onload = () => {
+          reader.onload = async () => {
             let backup
             try {
               backup = JSON.parse(String(reader.result))
@@ -509,10 +515,14 @@
               return
             }
             const exported = backup.exportedAt ? new Date(backup.exportedAt).toLocaleString() : '未知'
-            if (!window.confirm(`备份时间：${exported}\n包含 ${keys.length} 项数据。\n\n将覆盖当前数据并刷新页面，是否继续？`)) {
+            const confirmed = await Dialog.confirm(
+              `备份时间：${exported}\n包含 ${keys.length} 项数据。\n\n将覆盖当前数据并刷新页面，是否继续？`,
+              { title: '导入备份', okText: '继续导入', danger: true }
+            )
+            if (!confirmed) {
               return
             }
-            applyImportedData(backup.data, keys, '导入完成')
+            await applyImportedData(backup.data, keys, '导入完成')
           }
           reader.onerror = () => ctx.notify('文件读取失败', 'error')
           reader.readAsText(file, 'utf-8')
@@ -526,8 +536,12 @@
           restoreLatestBackup()
         })
 
-        $('clearDataBtn').addEventListener('click', () => {
-          if (!window.confirm('将删除本机全部 WebOS 数据并刷新页面，操作不可撤销，是否继续？')) {
+        $('clearDataBtn').addEventListener('click', async () => {
+          const confirmed = await Dialog.confirm(
+            '将删除本机全部 WebOS 数据并刷新页面，操作不可撤销，是否继续？',
+            { title: '清除数据', okText: '删除全部', danger: true }
+          )
+          if (!confirmed) {
             return
           }
           for (const key of listKeys('webos:')) {

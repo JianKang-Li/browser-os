@@ -601,3 +601,150 @@
   line-height: 1.8;
   color: #cccccc;
 }
+
+/* ===== 文件弹窗 ===== */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  max-height: 100%;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  outline: none;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text-bright);
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-close {
+  width: 24px;
+  height: 24px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  border-radius: 3px;
+}
+
+.modal-close:hover {
+  color: #ffffff;
+  background: var(--bg-hover);
+}
+
+.file-list {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  overflow: auto;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 4px;
+  border-left: 2px solid transparent;
+}
+
+.file-row:hover {
+  background: var(--bg-2);
+}
+
+.file-row.active {
+  border-left-color: var(--accent);
+  background: var(--bg-2);
+}
+
+.file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-bright);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.file-meta {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.file-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.file-actions button {
+  padding: 2px 6px;
+  font-size: 11px;
+  color: var(--text-dim);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+}
+
+.file-actions button:hover {
+  color: var(--text-bright);
+  background: var(--bg-hover);
+}
+
+.file-empty {
+  padding: 28px 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.file-rename {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--text-bright);
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  outline: none;
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.modal-footer .hint {
+  margin-left: auto;
+}
+
+.hint.error {
+  color: var(--danger);
+}
