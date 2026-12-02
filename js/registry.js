@@ -1,4 +1,4 @@
-const APP_VERSION = '6'
+const APP_VERSION = '8'
 
 const APPS = [
   {

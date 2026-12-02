@@ -367,6 +367,21 @@
   color: #858585;
 }
 
+.input-row select {
+  flex-shrink: 0;
+  padding: 7px 8px;
+  font-size: 13px;
+  color: #d4d4d4;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  outline: none;
+}
+
+.input-row select:focus {
+  border-color: var(--accent);
+}
+
 .hint {
   font-size: 11px;
   line-height: 1.6;

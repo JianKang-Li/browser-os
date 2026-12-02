@@ -17,7 +17,7 @@
 | 文件库 | 记事本与代码运行器共用一份 localStorage 文件库，桌面以图标展示，可右键指定 App 打开/下载/重命名/删除 |
 | 代码运行器 | 迁自 codeRun，JS 编辑运行与 console 输出、文件库 |
 | Base64 加解密 | 迁自 codeRun tools.html |
-| Token 额度计算 | 迁自 codeRun tools.html |
+| Token 额度计算 | 迁自 codeRun tools.html；输入单位可选 M/B/T，结果自动换算合适单位（最小 M） |
 | 设置 | 单例，桌面背景（远程图片 URL）、任务栏选项、数据导出/导入/清除 |
 
 ## 共享模块

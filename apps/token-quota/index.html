@@ -5,10 +5,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Token 额度计算</title>
-  <link rel="stylesheet" href="../../css/base.css?v=6">
-  <link rel="stylesheet" href="../../shared/app.css?v=6">
-  <script src="../../js/utils.js?v=6"></script>
-  <script src="../../shared/app-utils.js?v=6"></script>
+  <link rel="stylesheet" href="../../css/base.css?v=8">
+  <link rel="stylesheet" href="../../shared/app.css?v=8">
+  <script src="../../js/utils.js?v=8"></script>
+  <script src="../../shared/app-utils.js?v=8"></script>
 </head>
 
 <body class="app-root">
@@ -24,7 +24,11 @@
       <label for="usedInput">已用 Token 数</label>
       <div class="input-row">
         <input id="usedInput" type="number" min="0" step="any" placeholder="如：2.5" autocomplete="off">
-        <span>M（百万）</span>
+        <select id="usedUnit" aria-label="输入 Token 单位" title="输入单位">
+          <option value="1000000" selected>M</option>
+          <option value="1000000000">B</option>
+          <option value="1000000000000">T</option>
+        </select>
       </div>
     </div>
     <div class="field">
@@ -34,7 +38,7 @@
         <span>%</span>
       </div>
     </div>
-    <div class="hint">已用 Token（M）+ 已用百分比 → 满额度总量、剩余可用</div>
+    <div class="hint">已用 Token 数按所选单位换算（M 百万 / B 十亿 / T 万亿），满额度总量与剩余可用自动选择合适单位，最小为 M。</div>
 
     <div class="result-card">
       <div class="result-big">
@@ -57,10 +61,9 @@
     document.addEventListener('DOMContentLoaded', () => {
       WebOS.init(ctx => {
         const usedInput = $('usedInput')
+        const usedUnit = $('usedUnit')
         const percentInput = $('percentInput')
         const units = [
-          { name: '', factor: 1 },
-          { name: 'K', factor: 1e3 },
           { name: 'M', factor: 1e6 },
           { name: 'B', factor: 1e9 },
           { name: 'T', factor: 1e12 }
@@ -76,30 +79,66 @@
           return parseFloat(value.toPrecision(4)).toString()
         }
 
-        function formatAuto(value) {
+        function pickUnit(value) {
           const abs = Math.abs(value)
           for (let i = units.length - 1; i >= 0; i -= 1) {
             if (abs >= units[i].factor) {
-              return { num: trimNum(value / units[i].factor), unit: units[i].name }
+              return units[i]
             }
           }
-          return { num: trimNum(value), unit: '' }
+          return units[0]
+        }
+
+        function formatUnit(value, unit) {
+          const index = units.indexOf(unit)
+          const num = trimNum(value / unit.factor)
+          // 未到下一单位却四舍五入成 1000 时进位，避免出现「1000 M」
+          if (index + 1 < units.length && Math.abs(value) < units[index + 1].factor && Math.abs(Number(num.replace(/,/g, ''))) >= 1000) {
+            return { num: trimNum(value / units[index + 1].factor), unit: units[index + 1].name }
+          }
+          return { num, unit: unit.name }
+        }
+
+        function formatAuto(value) {
+          return formatUnit(value, pickUnit(value))
         }
 
         function quotaText(format) {
-          return `${format.num}${format.unit ? ` ${format.unit}` : ''} token`
+          return `${format.num} ${format.unit} token`
         }
 
-        function readValues() {
-          const usedM = parseFloat(usedInput.value)
+        function readUnit() {
+          const factor = Number(usedUnit.value)
+          return units.find(item => item.factor === factor) || units[0]
+        }
+
+        function compute() {
+          const used = parseFloat(usedInput.value)
           const percent = parseFloat(percentInput.value)
-          const valid = !isNaN(usedM) && usedM >= 0 && !isNaN(percent) && percent > 0 && percent <= 100
-          return { usedM, percent, valid }
+          const unit = readUnit()
+          if (isNaN(used) || used < 0 || isNaN(percent) || percent <= 0 || percent > 100) {
+            return null
+          }
+          const usedRaw = used * unit.factor
+          const totalRaw = usedRaw * 100 / percent
+          return {
+            unit,
+            percent,
+            usedRaw,
+            usedFormat: formatUnit(usedRaw, unit),
+            totalRaw,
+            total: formatAuto(totalRaw),
+            remain: formatAuto(totalRaw - usedRaw)
+          }
+        }
+
+        function usedText(result) {
+          return `${result.usedFormat.num} ${result.usedFormat.unit}（${result.usedRaw.toLocaleString('en-US')} token）`
         }
 
         function updateQuota() {
-          const { usedM, percent, valid } = readValues()
-          if (!valid) {
+          const result = compute()
+          if (!result) {
             $('totalValue').textContent = '—'
             $('totalUnit').textContent = 'token'
             $('detail').innerHTML = ''
@@ -107,39 +146,33 @@
             $('totalStat').textContent = '满额：—'
             return
           }
-          const usedRaw = usedM * 1e6
-          const totalRaw = usedRaw * 100 / percent
-          const total = formatAuto(totalRaw)
-          const remain = formatAuto(totalRaw - usedRaw)
-          $('totalValue').textContent = total.num
-          $('totalUnit').textContent = total.unit ? `${total.unit} token` : 'token'
+          const usedLabel = `${result.usedFormat.num} ${result.usedFormat.unit}`
+          $('totalValue').textContent = result.total.num
+          $('totalUnit').textContent = `${result.total.unit} token`
           $('detail').innerHTML =
-            `<div>已用 Token：<b>${trimNum(usedM)} M（${usedRaw.toLocaleString('en-US')} token）</b></div>` +
-            `<div>已用占比：<b>${trimNum(percent)}%</b></div>` +
-            `<div>满额度总量：<b>${totalRaw.toLocaleString('en-US', { maximumFractionDigits: 2 })} token</b></div>` +
-            `<div>剩余可用：<b>${quotaText(remain)}</b></div>`
-          $('usedStat').textContent = `已用：${trimNum(usedM)} M`
-          $('totalStat').textContent = `满额：${total.num}${total.unit}`
+            `<div>已用 Token：<b>${usedText(result)}</b></div>` +
+            `<div>已用占比：<b>${trimNum(result.percent)}%</b></div>` +
+            `<div>满额度总量：<b>${result.totalRaw.toLocaleString('en-US', { maximumFractionDigits: 2 })} token</b></div>` +
+            `<div>剩余可用：<b>${quotaText(result.remain)}</b></div>`
+          $('usedStat').textContent = `已用：${usedLabel}`
+          $('totalStat').textContent = `满额：${result.total.num} ${result.total.unit}`
         }
 
         const saveDraft = debounce(() => {
-          ctx.setJSON('draft', { used: usedInput.value, percent: percentInput.value })
+          ctx.setJSON('draft', { used: usedInput.value, unit: usedUnit.value, percent: percentInput.value })
         }, 500)
 
         function copyResult() {
-          const { usedM, percent, valid } = readValues()
-          if (!valid) {
+          const result = compute()
+          if (!result) {
             ctx.notify('请先输入有效的已用 Token 数和百分比', 'error')
             return
           }
-          const usedRaw = usedM * 1e6
-          const totalRaw = usedRaw * 100 / percent
-          const remain = formatAuto(totalRaw - usedRaw)
           const text =
-            `满额度 Token 总量：${totalRaw.toLocaleString('en-US', { maximumFractionDigits: 2 })} token\n` +
-            `已用 Token：${trimNum(usedM)} M（${usedRaw.toLocaleString('en-US')} token）\n` +
-            `已用占比：${trimNum(percent)}%\n` +
-            `剩余可用：${quotaText(remain)}`
+            `满额度 Token 总量：${result.totalRaw.toLocaleString('en-US', { maximumFractionDigits: 2 })} token\n` +
+            `已用 Token：${usedText(result)}\n` +
+            `已用占比：${trimNum(result.percent)}%\n` +
+            `剩余可用：${quotaText(result.remain)}`
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text).then(
               () => ctx.notify('已复制结果', 'success'),
@@ -164,6 +197,10 @@
           saveDraft()
           updateQuota()
         })
+        usedUnit.addEventListener('change', () => {
+          saveDraft()
+          updateQuota()
+        })
         percentInput.addEventListener('input', () => {
           saveDraft()
           updateQuota()
@@ -173,6 +210,11 @@
         if (draft) {
           usedInput.value = draft.used || ''
           percentInput.value = draft.percent || ''
+          const factor = parseFloat(draft.unit)
+          const option = Array.from(usedUnit.options).find(item => parseFloat(item.value) === factor)
+          if (option) {
+            usedUnit.value = option.value
+          }
         }
         updateQuota()
       })
