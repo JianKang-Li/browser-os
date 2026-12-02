@@ -1,6 +1,11 @@
 const Bridge = (() => {
   function init() {
     window.addEventListener('message', handleMessage)
+    Pwa.onChange(status => {
+      for (const win of WM.list()) {
+        WM.send(win, 'host:pwa-status', status)
+      }
+    })
   }
 
   function handleMessage(event) {
@@ -16,6 +21,7 @@ const Bridge = (() => {
     switch (message.type) {
       case 'app:ready':
         WM.send(win, 'host:init', { instanceId: win.id, appId: win.appId, fileId: win.fileId })
+        WM.send(win, 'host:pwa-status', Pwa.status())
         break
       case 'app:title':
         WM.setTitle(win, payload.title)
@@ -47,6 +53,9 @@ const Bridge = (() => {
         break
       case 'app:close-pending':
         WM.holdClose(win.id)
+        break
+      case 'app:pwa':
+        Pwa.action(payload.action).catch(() => {})
         break
       default:
         break

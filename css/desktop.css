@@ -142,6 +142,29 @@ body.desktop-root {
   fill: currentColor;
 }
 
+.taskbar-btn[hidden] {
+  display: none;
+}
+
+.pwa-btn {
+  position: relative;
+}
+
+.pwa-btn.update {
+  color: var(--accent-hover);
+}
+
+.pwa-btn.update::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .start-btn svg {
   width: 22px;
   height: 22px;

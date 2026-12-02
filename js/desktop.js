@@ -576,6 +576,7 @@ function migrateLegacy() {
 document.addEventListener('DOMContentLoaded', () => {
   WM.init({ layer: $('windows'), shield: $('dragShield') })
   Bridge.init()
+  Pwa.init()
   migrateLegacy()
   pinned = loadPinned()
   settings = loadSettings()

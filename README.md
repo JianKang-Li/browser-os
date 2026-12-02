@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-一期已完成桌面外壳与 5 个 App，验收中；二期规划见需求文档第 9 节。
+一期已完成桌面外壳与 5 个 App，验收中；已支持 PWA 离线缓存与安装到桌面，二期规划见需求文档第 9 节。
 
 - 需求文档：[docs/需求文档.md](docs/需求文档.md)
 - 代码来源：本地 `codeRun`（代码运行器、Base64 加解密、Token 额度计算）
@@ -29,6 +29,21 @@
 | `shared/app-utils.js` | App 与外壳的 postMessage 桥接、实例级存储封装 |
 | `shared/find-replace.js` | 查找替换面板 |
 
+## PWA 与离线
+
+| 文件 | 说明 |
+| --- | --- |
+| `manifest.webmanifest` | 安装信息：名称、图标、`start_url`、`display: standalone` |
+| `sw.js` | Service Worker：安装时预缓存全部页面资源，拦截导航与静态资源请求 |
+| `icons/` | 192 / 512 / maskable / apple-touch 图标 |
+| `js/pwa.js` | 外壳侧安装提示、更新检测与状态广播（`app:pwa` / `host:pwa-status`） |
+
+- 首次访问后自动完成预缓存，断网可继续打开桌面与全部 App；预缓存清单变化（新增/删除文件）或缓存策略调整时，递增 `sw.js` 的 `CACHE_VERSION`。
+- 安装：Chrome / Edge 判定可安装时，任务栏时钟左侧出现安装按钮；也可在「设置 → 离线与安装」中安装。安装后以独立窗口运行。
+- 更新：检测到新版本时安装按钮变为「更新」（带提示点），点击确认后刷新，旧缓存自动清理。
+- 远程桌面背景不进入缓存，断网期间回退纯色背景；数据仍只保存在 `localStorage`。
+- Service Worker 需要安全上下文：`localhost` 或 https 有效，`file://` 直开时安装与离线不可用。
+
 ## 技术约束
 
 - 原生 HTML/CSS/JavaScript，零构建、零第三方依赖
@@ -39,6 +54,6 @@ python3 -m http.server 8080
 # 浏览器访问 http://localhost:8080/
 ```
 
-修改 App 页面、`shared/`、`js/` 或 `css/` 后，需同步更新 `js/registry.js` 的 `APP_VERSION` 与各页面本地资源引用处的 `?v=`（两者保持一致），否则浏览器可能命中旧缓存。
+修改 App 页面、`shared/`、`js/` 或 `css/` 后，需同步更新 `js/registry.js` 的 `APP_VERSION` 与各页面本地资源引用处的 `?v=`（两者保持一致），否则浏览器可能命中旧缓存；涉及 `sw.js` 预缓存清单或缓存策略时，还要递增 `sw.js` 的 `CACHE_VERSION`。
 
 记事本与代码运行器的文件库是全局共享键 `webos:files`，单个文件上限 1MB；桌面图标从该键读取，导出按钮才写入本地下载目录。

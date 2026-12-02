@@ -4,12 +4,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="浏览器里的桌面系统：记事本、代码运行器、Base64、Token 额度计算与设置，支持离线使用。">
+  <meta name="theme-color" content="#252526">
   <title>WebOS</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="css/base.css?v=5">
-  <link rel="stylesheet" href="css/desktop.css?v=5">
-  <link rel="stylesheet" href="css/window.css?v=5">
-  <link rel="stylesheet" href="shared/dialog.css?v=5">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="WebOS">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/base.css?v=6">
+  <link rel="stylesheet" href="css/desktop.css?v=6">
+  <link rel="stylesheet" href="css/window.css?v=6">
+  <link rel="stylesheet" href="shared/dialog.css?v=6">
 </head>
 
 <body class="desktop-root">
@@ -34,6 +42,7 @@
       <div class="taskbar-apps" id="taskbarApps"></div>
     </div>
     <div class="taskbar-right">
+      <button class="taskbar-btn pwa-btn" id="pwaBtn" title="安装 WebOS 到桌面" hidden></button>
       <button class="clock" id="clock" title="">--:--</button>
       <button class="taskbar-btn" id="fullscreenBtn" title="浏览器全屏">
         <svg viewBox="0 0 24 24">
@@ -49,13 +58,14 @@
     <span id="notificationText"></span>
   </div>
 
-  <script src="js/utils.js?v=5"></script>
-  <script src="shared/dialog.js?v=5"></script>
-  <script src="js/registry.js?v=5"></script>
-  <script src="shared/file-manager.js?v=5"></script>
-  <script src="js/window-manager.js?v=5"></script>
-  <script src="js/bridge.js?v=5"></script>
-  <script src="js/desktop.js?v=5"></script>
+  <script src="js/utils.js?v=6"></script>
+  <script src="shared/dialog.js?v=6"></script>
+  <script src="js/registry.js?v=6"></script>
+  <script src="shared/file-manager.js?v=6"></script>
+  <script src="js/window-manager.js?v=6"></script>
+  <script src="js/pwa.js?v=6"></script>
+  <script src="js/bridge.js?v=6"></script>
+  <script src="js/desktop.js?v=6"></script>
 </body>
 
 </html>

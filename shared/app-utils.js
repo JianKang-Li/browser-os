@@ -53,6 +53,9 @@
     saveSettings(settings) {
       ctx.writeGlobal('webos:settings', JSON.stringify(settings))
       ctx.post('app:settings', { settings })
+    },
+    pwa(action) {
+      ctx.post('app:pwa', { action })
     }
   }
 
@@ -108,6 +111,11 @@
       case 'host:resize':
         if (typeof window.onHostResize === 'function') {
           window.onHostResize(payload)
+        }
+        break
+      case 'host:pwa-status':
+        if (typeof window.onHostPwaStatus === 'function') {
+          window.onHostPwaStatus(payload)
         }
         break
       default:

@@ -5,12 +5,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>设置</title>
-  <link rel="stylesheet" href="../../css/base.css?v=5">
-  <link rel="stylesheet" href="../../shared/app.css?v=5">
-  <link rel="stylesheet" href="../../shared/dialog.css?v=5">
-  <script src="../../js/utils.js?v=5"></script>
-  <script src="../../shared/dialog.js?v=5"></script>
-  <script src="../../shared/app-utils.js?v=5"></script>
+  <link rel="stylesheet" href="../../css/base.css?v=6">
+  <link rel="stylesheet" href="../../shared/app.css?v=6">
+  <link rel="stylesheet" href="../../shared/dialog.css?v=6">
+  <script src="../../js/utils.js?v=6"></script>
+  <script src="../../shared/dialog.js?v=6"></script>
+  <script src="../../shared/app-utils.js?v=6"></script>
 </head>
 
 <body class="app-root">
@@ -19,6 +19,7 @@
       <button class="active" data-tab="appearance">外观</button>
       <button data-tab="taskbar">任务栏</button>
       <button data-tab="data">数据</button>
+      <button data-tab="offline">离线与安装</button>
       <button data-tab="shortcuts">快捷键</button>
       <button data-tab="about">关于</button>
     </nav>
@@ -123,6 +124,24 @@
         <div class="buttons-row">
           <button class="toolbar-btn" id="clearDataBtn">清除全部数据</button>
         </div>
+      </section>
+
+      <section class="settings-section" data-section="offline">
+        <h3>安装到桌面</h3>
+        <div class="field-row">
+          <label>运行方式</label>
+          <div class="control"><span class="status-text" id="pwaMode">—</span></div>
+        </div>
+        <div class="field-row">
+          <label>离线缓存</label>
+          <div class="control"><span class="status-text" id="pwaCache">—</span></div>
+        </div>
+        <div class="buttons-row">
+          <button class="toolbar-btn primary-btn" id="pwaInstallBtn" disabled>安装到桌面</button>
+          <button class="toolbar-btn hidden" id="pwaUpdateBtn">立即更新</button>
+        </div>
+        <div class="data-note" id="pwaHint">安装后可脱离浏览器标签页，以独立窗口运行，断网也能打开全部应用。</div>
+        <div class="hint">离线缓存由 Service Worker 管理，首次打开后自动完成；更新版本后重新打开页面即可生效。桌面背景使用远程图片时，断网期间会回退为纯色背景。</div>
       </section>
 
       <section class="settings-section" data-section="shortcuts">
@@ -550,6 +569,48 @@
           ctx.notify('已清除全部数据', 'success')
           ctx.reload('清除数据')
         })
+
+        const pwaStatus = {
+          supported: true,
+          registered: false,
+          controlled: false,
+          installable: false,
+          installed: false,
+          updateReady: false
+        }
+
+        function renderPwa() {
+          $('pwaMode').textContent = pwaStatus.installed ? '已安装为独立应用' : '浏览器标签页'
+          let cacheText = '未启用'
+          if (!pwaStatus.supported) {
+            cacheText = '当前浏览器不支持'
+          } else if (pwaStatus.controlled) {
+            cacheText = '已缓存，断网可用'
+          } else if (pwaStatus.registered) {
+            cacheText = '正在缓存…'
+          }
+          $('pwaCache').textContent = cacheText
+          $('pwaInstallBtn').disabled = !pwaStatus.installable
+          $('pwaUpdateBtn').classList.toggle('hidden', !pwaStatus.updateReady)
+          if (!pwaStatus.supported) {
+            $('pwaHint').textContent = '当前浏览器不支持 Service Worker，无法离线缓存与安装，建议改用 Chrome / Edge。'
+          } else if (pwaStatus.installed) {
+            $('pwaHint').textContent = '已安装为独立应用，可从系统应用列表或桌面图标启动。'
+          } else if (pwaStatus.installable) {
+            $('pwaHint').textContent = '安装后以独立窗口运行，断网也能打开全部应用。'
+          } else {
+            $('pwaHint').textContent = '当前环境暂不支持一键安装：可使用浏览器地址栏或菜单中的「安装 WebOS」入口。'
+          }
+        }
+
+        window.onHostPwaStatus = status => {
+          Object.assign(pwaStatus, status)
+          renderPwa()
+        }
+
+        $('pwaInstallBtn').addEventListener('click', () => ctx.pwa('install'))
+        $('pwaUpdateBtn').addEventListener('click', () => ctx.pwa('update'))
+        renderPwa()
 
         bindControls()
         fillForm(normalize(parseJSON(ctx.readGlobal('webos:settings'), null)))
