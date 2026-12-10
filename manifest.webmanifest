@@ -2,7 +2,7 @@
   "id": "./",
   "name": "WebOS 浏览器桌面",
   "short_name": "WebOS",
-  "description": "浏览器里的桌面系统：记事本、代码运行器、Base64、Token 额度计算与设置，支持离线使用。",
+  "description": "浏览器里的桌面系统：记事本、代码运行器、编码转换、Token 额度计算与设置，支持离线使用。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",

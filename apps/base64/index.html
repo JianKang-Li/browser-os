@@ -4,15 +4,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Base64 加解密</title>
-  <link rel="stylesheet" href="../../css/base.css?v=8">
-  <link rel="stylesheet" href="../../shared/app.css?v=8">
-  <script src="../../js/utils.js?v=8"></script>
-  <script src="../../shared/app-utils.js?v=8"></script>
+  <title>编码转换</title>
+  <link rel="stylesheet" href="../../css/base.css?v=9">
+  <link rel="stylesheet" href="../../shared/app.css?v=9">
+  <script src="../../js/utils.js?v=9"></script>
+  <script src="../../shared/app-utils.js?v=9"></script>
 </head>
 
 <body class="app-root">
   <div class="toolbar">
+    <button class="toolbar-btn toggled" data-mode="base64" title="Base64 编码/解码（UTF-8）">Base64</button>
+    <button class="toolbar-btn" data-mode="uri" title="encodeURI / decodeURI：保留 : / ? # @ & = + $ , ; 等分隔符，适合整条 URL">URL</button>
+    <button class="toolbar-btn" data-mode="uriComponent" title="encodeURIComponent / decodeURIComponent：分隔符也会被编码，适合 URL 参数值">URL 组件</button>
+    <div class="toolbar-separator"></div>
     <button class="toolbar-btn run-btn" id="encodeBtn" title="文本 → Base64 (Ctrl+Enter)">编码</button>
     <button class="toolbar-btn primary-btn" id="decodeBtn" title="Base64 → 文本 (Ctrl+Shift+Enter)">解码</button>
     <div class="toolbar-separator"></div>
@@ -31,7 +35,7 @@
         </div>
       </div>
       <textarea id="input" class="app-textarea" spellcheck="false"
-        placeholder="在此输入需要编码的文本或需要解码的 Base64 字符串…&#10;&#10;例如：Hello, World!&#10;这是一段中文 👋"></textarea>
+        placeholder="在此输入需要编码的文本或需要解码的 Base64 字符串…&#10;&#10;例如：Hello, World! → SGVsbG8sIFdvcmxkIQ==&#10;中文与 emoji 按 UTF-8 编码"></textarea>
     </div>
 
     <div class="wb-panel">
@@ -50,7 +54,7 @@
     <div class="status-item" id="inputStats">0 字符</div>
     <div class="status-item" id="outputStats">0 字符</div>
     <div class="status-right">
-      <div class="status-item">UTF-8</div>
+      <div class="status-item" id="modeStat">Base64 · UTF-8</div>
     </div>
   </div>
 
@@ -59,6 +63,7 @@
       WebOS.init(ctx => {
         const input = $('input')
         const output = $('output')
+        const modeButtons = Array.from(document.querySelectorAll('.toolbar [data-mode]'))
 
         function utf8ToBase64(text) {
           const bytes = new TextEncoder().encode(text)
@@ -71,9 +76,61 @@
         }
 
         function base64ToUtf8(text) {
-          const binary = atob(text.replace(/\s+/g, ''))
-          const bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
-          return new TextDecoder('utf-8').decode(bytes)
+          try {
+            const binary = atob(text.replace(/\s+/g, ''))
+            const bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
+            return new TextDecoder('utf-8').decode(bytes)
+          } catch (e) {
+            throw new Error('输入不是有效的 Base64 字符串')
+          }
+        }
+
+        function wrapUri(fn, message) {
+          return text => {
+            try {
+              return fn(text)
+            } catch (e) {
+              throw new Error(message)
+            }
+          }
+        }
+
+        const MODES = {
+          base64: {
+            stat: 'Base64 · UTF-8',
+            empty: '请输入要编码的文本',
+            emptyDecode: '请输入要解码的 Base64 字符串',
+            encodeTitle: '文本 → Base64 (Ctrl+Enter)',
+            decodeTitle: 'Base64 → 文本 (Ctrl+Shift+Enter)',
+            encode: utf8ToBase64,
+            decode: base64ToUtf8,
+            placeholder: '在此输入需要编码的文本或需要解码的 Base64 字符串…\n\n例如：Hello, World! → SGVsbG8sIFdvcmxkIQ==\n中文与 emoji 按 UTF-8 编码'
+          },
+          uri: {
+            stat: 'encodeURI',
+            empty: '请输入要编码的文本',
+            emptyDecode: '请输入要解码的 URL 编码字符串',
+            encodeTitle: '文本 → encodeURI (Ctrl+Enter)',
+            decodeTitle: '%xx → 文本（decodeURI）(Ctrl+Shift+Enter)',
+            encode: wrapUri(encodeURI, '文本包含无法编码的字符（如不成对的代理项）'),
+            decode: wrapUri(decodeURI, '输入不是有效的 URL 编码（% 后需要两位十六进制）'),
+            placeholder: '在此输入需要 URL 编码的文本或需要解码的 %E4%B8%AD 字符串…\n\nencodeURI 保留 : / ? # @ & = + $ , ; 等分隔符，适合整条 URL\n空格编码为 %20，+ 按字面处理'
+          },
+          uriComponent: {
+            stat: 'encodeURIComponent',
+            empty: '请输入要编码的文本',
+            emptyDecode: '请输入要解码的 URL 编码字符串',
+            encodeTitle: '文本 → encodeURIComponent (Ctrl+Enter)',
+            decodeTitle: '%xx → 文本（decodeURIComponent）(Ctrl+Shift+Enter)',
+            encode: wrapUri(encodeURIComponent, '文本包含无法编码的字符（如不成对的代理项）'),
+            decode: wrapUri(decodeURIComponent, '输入不是有效的 URL 编码（% 后需要两位十六进制）'),
+            placeholder: '在此输入需要 URL 编码的文本或需要解码的 %E4%B8%AD 字符串…\n\nencodeURIComponent 会将 : / ? # @ & = + $ , ; 等分隔符一并编码，适合 URL 参数值\n空格编码为 %20，+ 按字面处理'
+          }
+        }
+
+        let mode = ctx.get('mode', 'base64')
+        if (!Object.prototype.hasOwnProperty.call(MODES, mode)) {
+          mode = 'base64'
         }
 
         function updateStats() {
@@ -83,28 +140,52 @@
 
         const saveDraft = debounce(() => ctx.set('draft', input.value), 500)
 
-        function runConvert(convert, emptyMessage, errorPrefix, okMessage) {
-          if (!input.value.trim()) {
-            ctx.notify(emptyMessage, 'error')
+        function applyMode(next) {
+          mode = next
+          ctx.set('mode', mode)
+          const conf = MODES[mode]
+          for (const button of modeButtons) {
+            button.classList.toggle('toggled', button.dataset.mode === mode)
+          }
+          $('encodeBtn').title = conf.encodeTitle
+          $('decodeBtn').title = conf.decodeTitle
+          $('modeStat').textContent = conf.stat
+          input.placeholder = conf.placeholder
+          output.value = ''
+          updateStats()
+        }
+
+        function runConvert(decodeDirection) {
+          const conf = MODES[mode]
+          if (!input.value) {
+            ctx.notify(decodeDirection ? conf.emptyDecode : conf.empty, 'error')
             input.focus()
             return
           }
           try {
-            output.value = convert(input.value)
+            output.value = decodeDirection ? conf.decode(input.value) : conf.encode(input.value)
             updateStats()
-            ctx.notify(okMessage, 'success')
+            ctx.notify(decodeDirection ? '解码成功' : '编码成功', 'success')
           } catch (e) {
             output.value = ''
             updateStats()
-            ctx.notify(errorPrefix + e.message, 'error')
+            ctx.notify(`${decodeDirection ? '解码' : '编码'}失败：${e.message}`, 'error')
           }
         }
 
-        const encode = () => runConvert(utf8ToBase64, '请输入要编码的文本', '编码失败：', '编码成功')
-        const decode = () => runConvert(base64ToUtf8, '请输入要解码的 Base64 字符串', '解码失败：', '解码成功')
+        const encode = () => runConvert(false)
+        const decode = () => runConvert(true)
 
         $('encodeBtn').addEventListener('click', encode)
         $('decodeBtn').addEventListener('click', decode)
+
+        for (const button of modeButtons) {
+          button.addEventListener('click', () => {
+            if (button.dataset.mode !== mode) {
+              applyMode(button.dataset.mode)
+            }
+          })
+        }
 
         $('swapBtn').addEventListener('click', () => {
           const temp = input.value
@@ -183,6 +264,7 @@
           }
         })
 
+        applyMode(mode)
         input.value = ctx.get('draft', '')
         updateStats()
       })

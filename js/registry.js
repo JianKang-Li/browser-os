@@ -1,4 +1,4 @@
-const APP_VERSION = '8'
+const APP_VERSION = '9'
 
 const APPS = [
   {
@@ -19,7 +19,7 @@ const APPS = [
   },
   {
     id: 'base64',
-    name: 'Base64 加解密',
+    name: '编码转换',
     url: 'apps/base64/index.html',
     width: 760,
     height: 560,

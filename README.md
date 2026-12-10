@@ -7,7 +7,7 @@
 一期已完成桌面外壳与 5 个 App，验收中；已支持 PWA 离线缓存与安装到桌面，二期规划见需求文档第 9 节。
 
 - 需求文档：[docs/需求文档.md](docs/需求文档.md)
-- 代码来源：本地 `codeRun`（代码运行器、Base64 加解密、Token 额度计算）
+- 代码来源：本地 `codeRun`（代码运行器、编码转换、Token 额度计算）
 
 ## 一期 App
 
@@ -16,7 +16,7 @@
 | 记事本 | 新增，纯文本编辑、文件库（保存/打开/另存为/重命名/删除/导出）、自动草稿、查找替换 |
 | 文件库 | 记事本与代码运行器共用一份 localStorage 文件库，桌面以图标展示，可右键指定 App 打开/下载/重命名/删除 |
 | 代码运行器 | 迁自 codeRun，JS 编辑运行与 console 输出、文件库 |
-| Base64 加解密 | 迁自 codeRun tools.html |
+| 编码转换 | 迁自 codeRun tools.html 的 Base64 面板，新增 URL（encodeURI / encodeURIComponent）编码与解码 |
 | Token 额度计算 | 迁自 codeRun tools.html；输入单位可选 M/B/T，结果自动换算合适单位（最小 M） |
 | 设置 | 单例，桌面背景（远程图片 URL）、任务栏选项、数据导出/导入/清除 |
 
