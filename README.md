@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-一期已完成桌面外壳与 5 个 App，验收中；已支持 PWA 离线缓存与安装到桌面，二期规划见需求文档第 9 节。
+一期已完成桌面外壳与 6 个 App，验收中；已支持 PWA 离线缓存与安装到桌面，二期规划见需求文档第 9 节。
 
 - 需求文档：[docs/需求文档.md](docs/需求文档.md)
 - 代码来源：本地 `codeRun`（代码运行器、编码转换、Token 额度计算）
@@ -14,6 +14,7 @@
 | App | 说明 |
 | --- | --- |
 | 记事本 | 新增，纯文本编辑、文件库（保存/打开/另存为/重命名/删除/导出）、自动草稿、查找替换 |
+| 文本比较 | 新增，左右双栏文本对照、行级差异对齐、行内词/字级高亮，支持新增/删除/修改统计、差异跳转、忽略空白/大小写、仅显示差异、载入本地文本文件 |
 | 文件库 | 记事本与代码运行器共用一份 localStorage 文件库，桌面以图标展示，可右键指定 App 打开/下载/重命名/删除 |
 | 代码运行器 | 迁自 codeRun，JS 编辑运行与 console 输出、文件库 |
 | 编码转换 | 迁自 codeRun tools.html 的 Base64 面板，新增 URL（encodeURI / encodeURIComponent）编码与解码 |
@@ -28,6 +29,12 @@
 | `shared/file-manager.js` | 文件库读写与「打开文件」弹窗 |
 | `shared/app-utils.js` | App 与外壳的 postMessage 桥接、实例级存储封装 |
 | `shared/find-replace.js` | 查找替换面板 |
+
+文本比较 App 的差异引擎位于 `apps/text-diff/diff-engine.js`：先以 Myers 算法完成行级最短编辑脚本比较，再对修改行做行内词元比较；编辑距离超过上限时退化为整段替换，避免大文本卡顿。可使用 Node.js 直接运行引擎单元测试：
+
+```bash
+node --test apps/text-diff/diff-engine.test.js
+```
 
 ## PWA 与离线
 

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文本比较</title>
+  <link rel="stylesheet" href="../../css/base.css?v=10">
+  <link rel="stylesheet" href="../../shared/app.css?v=10">
+  <link rel="stylesheet" href="style.css?v=10">
+  <script src="../../js/utils.js?v=10"></script>
+  <script src="../../shared/app-utils.js?v=10"></script>
+  <script src="diff-engine.js?v=10"></script>
+  <script src="app.js?v=10"></script>
+</head>
+
+<body class="app-root diff-app">
+  <div class="toolbar diff-toolbar">
+    <button class="toolbar-btn primary-btn" id="compareBtn" type="button" title="立即比较两侧文本 (Ctrl+Enter)">比较</button>
+    <button class="toolbar-btn" id="swapBtn" type="button" title="交换左右两侧文本">⇄ 交换</button>
+    <button class="toolbar-btn" id="clearBtn" type="button" title="清空两侧文本">清空</button>
+    <div class="toolbar-separator"></div>
+    <button class="toolbar-btn" id="ignoreWsBtn" type="button" aria-pressed="false" title="比较时忽略空白字符的数量与位置差异">忽略空白</button>
+    <button class="toolbar-btn" id="ignoreCaseBtn" type="button" aria-pressed="false" title="比较时忽略字母大小写差异">忽略大小写</button>
+    <div class="toolbar-separator"></div>
+    <button class="toolbar-btn" id="onlyDiffBtn" type="button" aria-pressed="false" title="在结果中隐藏完全相同的行">仅显示差异</button>
+    <div class="toolbar-spacer"></div>
+    <span class="diff-live-hint" title="输入后自动比较，无需手动点击">输入时自动比较</span>
+  </div>
+
+  <div class="diff-inputs" id="inputsPane">
+    <section class="diff-input-panel" aria-label="原始文本输入区">
+      <div class="diff-input-head">
+        <span class="diff-dot dot-left" aria-hidden="true"></span>
+        <span class="diff-input-title">原始文本</span>
+        <span class="diff-file-name" id="leftName" hidden></span>
+        <span class="diff-input-meta" id="leftMeta">0 行 · 0 字符</span>
+        <button class="panel-action-btn" id="loadLeftBtn" type="button" title="从本地文本文件载入原始文本">载入文件</button>
+        <button class="panel-action-btn" id="clearLeftBtn" type="button" title="清空原始文本">清空</button>
+      </div>
+      <textarea id="leftInput" class="diff-textarea" spellcheck="false" wrap="off" autocomplete="off"
+        aria-label="原始文本" placeholder="在此粘贴原始文本，或点击「载入文件」…"></textarea>
+      <input type="file" id="leftFile" accept="text/*,.txt,.md,.log,.json,.csv,.js,.ts,.jsx,.tsx,.css,.html,.xml,.yaml,.yml,.ini,.conf,.sql,.py,.java,.c,.cpp,.h,.sh,.bat,.ps1,.vue" hidden>
+    </section>
+
+    <section class="diff-input-panel" aria-label="修改后文本输入区">
+      <div class="diff-input-head">
+        <span class="diff-dot dot-right" aria-hidden="true"></span>
+        <span class="diff-input-title">修改后文本</span>
+        <span class="diff-file-name" id="rightName" hidden></span>
+        <span class="diff-input-meta" id="rightMeta">0 行 · 0 字符</span>
+        <button class="panel-action-btn" id="loadRightBtn" type="button" title="从本地文本文件载入修改后文本">载入文件</button>
+        <button class="panel-action-btn" id="clearRightBtn" type="button" title="清空修改后文本">清空</button>
+      </div>
+      <textarea id="rightInput" class="diff-textarea" spellcheck="false" wrap="off" autocomplete="off"
+        aria-label="修改后文本" placeholder="在此粘贴修改后的文本，或点击「载入文件」…"></textarea>
+      <input type="file" id="rightFile" accept="text/*,.txt,.md,.log,.json,.csv,.js,.ts,.jsx,.tsx,.css,.html,.xml,.yaml,.yml,.ini,.conf,.sql,.py,.java,.c,.cpp,.h,.sh,.bat,.ps1,.vue" hidden>
+    </section>
+  </div>
+
+  <div class="resizer diff-resizer" id="resizer" role="separator" tabindex="0" aria-label="调整输入区高度"
+    aria-orientation="horizontal" title="拖动调整输入区高度，或使用上下方向键"></div>
+
+  <section class="diff-result-panel" aria-label="比较结果">
+    <div class="diff-result-header">
+      <span class="diff-result-title">比较结果</span>
+      <span class="diff-badge badge-add is-zero" id="addBadge">+0 新增</span>
+      <span class="diff-badge badge-del is-zero" id="removeBadge">-0 删除</span>
+      <span class="diff-badge badge-mod is-zero" id="modifyBadge">~0 修改</span>
+      <span class="diff-same-badge" id="sameBadge" hidden>两侧一致</span>
+      <div class="diff-result-spacer"></div>
+      <div class="diff-nav" role="group" aria-label="差异导航">
+        <button class="diff-nav-btn" id="prevDiffBtn" type="button" title="上一处差异 (Alt+↑)" aria-label="上一处差异" disabled>↑</button>
+        <span class="diff-nav-pos" id="diffPosition" aria-live="polite">0 / 0</span>
+        <button class="diff-nav-btn" id="nextDiffBtn" type="button" title="下一处差异 (Alt+↓)" aria-label="下一处差异" disabled>↓</button>
+      </div>
+    </div>
+
+    <div class="diff-viewport" id="diffViewport" tabindex="0">
+      <div class="diff-col-head" id="diffColHead" hidden>
+        <div class="diff-col-title"><span class="diff-dot dot-left" aria-hidden="true"></span>原始文本</div>
+        <div class="diff-col-title"><span class="diff-dot dot-right" aria-hidden="true"></span>修改后文本</div>
+      </div>
+      <div class="diff-table" id="diffTable" role="table" aria-label="文本差异高亮结果" hidden>
+        <div id="diffRows" role="rowgroup"></div>
+      </div>
+      <div class="diff-empty" id="emptyState">
+        <svg class="diff-empty-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill-rule="evenodd" d="M3,4A2,2 0 0,1 5,2H10A2,2 0 0,1 12,4V20A2,2 0 0,1 10,22H5A2,2 0 0,1 3,20V4ZM5.5,11V13H9.5V11H5.5ZM13,4A2,2 0 0,1 15,2H19A2,2 0 0,1 21,4V20A2,2 0 0,1 19,22H15A2,2 0 0,1 13,20V4ZM15.5,11V13H17V14.5H18.5V13H20V11H18.5V9.5H17V11H15.5Z"/>
+        </svg>
+        <div class="diff-empty-title" id="emptyTitle">输入文本开始比较</div>
+        <div class="diff-empty-desc" id="emptyDesc">在左右两侧输入或粘贴文本，差异会自动按行对齐并高亮显示；也可以载入本地文本文件。</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="status-bar diff-statusbar">
+    <div class="status-item" id="resultStatus">输入两侧文本后自动比较</div>
+    <div class="status-right">
+      <div class="status-item" id="modeStatus">精确匹配</div>
+    </div>
+  </div>
+</body>
+
+</html>

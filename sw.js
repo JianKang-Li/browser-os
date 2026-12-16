@@ -1,5 +1,5 @@
 /* WebOS 离线缓存：安装时预缓存全部页面资源，运行时缓存按精确 URL 命中 */
-const CACHE_VERSION = '1'
+const CACHE_VERSION = '2'
 const CACHE_NAME = `webos-shell-v${CACHE_VERSION}`
 const CACHE_PREFIX = 'webos-shell-'
 
@@ -24,6 +24,10 @@ const PRECACHE = [
   './shared/file-manager.js',
   './shared/find-replace.js',
   './apps/notepad/index.html',
+  './apps/text-diff/index.html',
+  './apps/text-diff/style.css',
+  './apps/text-diff/diff-engine.js',
+  './apps/text-diff/app.js',
   './apps/js-runner/index.html',
   './apps/base64/index.html',
   './apps/token-quota/index.html',

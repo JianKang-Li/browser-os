@@ -1,4 +1,4 @@
-const APP_VERSION = '9'
+const APP_VERSION = '10'
 
 const APPS = [
   {
@@ -8,6 +8,14 @@ const APPS = [
     width: 720,
     height: 520,
     icon: '<svg viewBox="0 0 24 24"><path d="M13,9H18.5L13,3.5V9M6,2H14L20,8V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V4C4,2.89 4.89,2 6,2M15,18V16H6V18H15M18,14V12H6V14H18Z"/></svg>'
+  },
+  {
+    id: 'text-diff',
+    name: '文本比较',
+    url: 'apps/text-diff/index.html',
+    width: 1060,
+    height: 700,
+    icon: '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3,4A2,2 0 0,1 5,2H10A2,2 0 0,1 12,4V20A2,2 0 0,1 10,22H5A2,2 0 0,1 3,20V4ZM5.5,11V13H9.5V11H5.5ZM13,4A2,2 0 0,1 15,2H19A2,2 0 0,1 21,4V20A2,2 0 0,1 19,22H15A2,2 0 0,1 13,20V4ZM15.5,11V13H17V14.5H18.5V13H20V11H18.5V9.5H17V11H15.5Z"/></svg>'
   },
   {
     id: 'js-runner',
