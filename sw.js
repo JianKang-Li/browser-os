@@ -1,5 +1,5 @@
-/* WebOS 离线缓存：安装时预缓存外壳与 App 资源，运行时网络优先、离线回退缓存 */
-const CACHE_VERSION = '3'
+/* WebOS 离线缓存：安装时预缓存外壳与 App 资源，运行时缓存优先并后台更新 */
+const CACHE_VERSION = '4'
 const CACHE_NAME = `webos-shell-v${CACHE_VERSION}`
 const CACHE_PREFIX = 'webos-shell-'
 
@@ -146,26 +146,25 @@ self.addEventListener('fetch', event => {
     return
   }
   if (request.mode === 'navigate') {
-    event.respondWith(handleNavigation(request))
+    event.respondWith(handleNavigation(event))
     return
   }
-  event.respondWith(handleAsset(request))
+  event.respondWith(handleAsset(event))
 })
 
-// 页面导航（含 iframe）：优先联网拿新 HTML，断网时回退缓存与外壳入口
-async function handleNavigation(request) {
+// 页面导航（含 iframe）：缓存优先，后台拉取最新 HTML 并更新缓存
+async function handleNavigation(event) {
+  const request = event.request
+  const update = refreshCache(request)
+  event.waitUntil(update.catch(() => {}))
   const cache = await caches.open(CACHE_NAME)
+  const cached = await cache.match(request, { ignoreSearch: true })
+  if (cached) {
+    return cached
+  }
   try {
-    const response = await fetch(request, { cache: 'no-store' })
-    if (response && response.ok) {
-      cache.put(request, response.clone()).catch(() => {})
-    }
-    return response
+    return await update
   } catch (error) {
-    const cached = await cache.match(request, { ignoreSearch: true })
-    if (cached) {
-      return cached
-    }
     const shell = await cache.match(SHELL_URL)
     if (shell) {
       return shell
@@ -174,24 +173,32 @@ async function handleNavigation(request) {
   }
 }
 
-// 静态资源：网络优先保证改动即时生效，断网回退缓存
-async function handleAsset(request) {
+// 静态资源：缓存优先，后台更新缓存，失败时回退旧缓存
+async function handleAsset(event) {
+  const request = event.request
+  const update = refreshCache(request)
+  event.waitUntil(update.catch(() => {}))
   const cache = await caches.open(CACHE_NAME)
+  const cached = await cache.match(request)
+  if (cached) {
+    return cached
+  }
   try {
-    const response = await fetch(request, { cache: 'no-store' })
-    if (response && response.ok && response.type === 'basic') {
-      cache.put(request, response.clone()).catch(() => {})
-    }
-    return response
+    return await update
   } catch (error) {
-    const cached = await cache.match(request)
-    if (cached) {
-      return cached
-    }
     const fallback = await cache.match(request, { ignoreSearch: true })
     if (fallback) {
       return fallback
     }
     throw error
   }
+}
+
+async function refreshCache(request) {
+  const response = await fetch(request, { cache: 'no-store' })
+  if (response && response.ok && response.type === 'basic') {
+    const cache = await caches.open(CACHE_NAME)
+    await cache.put(request, response.clone()).catch(() => {})
+  }
+  return response
 }
