@@ -1,9 +1,9 @@
-/* WebOS 离线缓存：安装时预缓存全部页面资源，运行时缓存按精确 URL 命中 */
-const CACHE_VERSION = '2'
+/* WebOS 离线缓存：安装时预缓存外壳与 App 资源，运行时网络优先、离线回退缓存 */
+const CACHE_VERSION = '3'
 const CACHE_NAME = `webos-shell-v${CACHE_VERSION}`
 const CACHE_PREFIX = 'webos-shell-'
 
-const PRECACHE = [
+const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
@@ -23,15 +23,6 @@ const PRECACHE = [
   './shared/dialog.js',
   './shared/file-manager.js',
   './shared/find-replace.js',
-  './apps/notepad/index.html',
-  './apps/text-diff/index.html',
-  './apps/text-diff/style.css',
-  './apps/text-diff/diff-engine.js',
-  './apps/text-diff/app.js',
-  './apps/js-runner/index.html',
-  './apps/base64/index.html',
-  './apps/token-quota/index.html',
-  './apps/settings/index.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-512.png',
@@ -40,12 +31,93 @@ const PRECACHE = [
 
 const SHELL_URL = new URL('./index.html', self.registration.scope).href
 
+function scopeUrl(path) {
+  return new URL(path, self.registration.scope).href
+}
+
+function inScope(url) {
+  const scope = new URL(self.registration.scope)
+  return url.origin === scope.origin && url.pathname.startsWith(scope.pathname)
+}
+
+function addLocalAsset(ref, baseUrl, urls) {
+  if (!ref || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(ref)) {
+    return
+  }
+  let url
+  try {
+    url = new URL(ref, baseUrl)
+  } catch (error) {
+    return
+  }
+  url.hash = ''
+  if (!inScope(url)) {
+    return
+  }
+  urls.add(url.href)
+}
+
+// 新增 App 只需在 js/registry.js 登记，预缓存清单从应用清单自动收集
+async function collectAppAssets(urls) {
+  const registryUrl = scopeUrl('./js/registry.js')
+  let source = ''
+  try {
+    const response = await fetch(new Request(registryUrl, { cache: 'reload' }))
+    if (!response.ok) {
+      return
+    }
+    source = await response.text()
+  } catch (error) {
+    console.warn('[WebOS] 读取应用清单失败', error)
+    return
+  }
+  const appPattern = /\burl\s*:\s*['"]([^'"]+)['"]/g
+  let match
+  while ((match = appPattern.exec(source))) {
+    let appUrl
+    try {
+      appUrl = new URL(match[1], self.registration.scope)
+    } catch (error) {
+      continue
+    }
+    appUrl.hash = ''
+    if (!inScope(appUrl)) {
+      continue
+    }
+    urls.add(appUrl.href)
+    try {
+      const response = await fetch(new Request(appUrl.href, { cache: 'reload' }))
+      if (!response.ok) {
+        continue
+      }
+      const html = await response.text()
+      const refPattern = /<(?:script|link)\b[^>]*\b(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi
+      let ref
+      while ((ref = refPattern.exec(html))) {
+        addLocalAsset(ref[1], appUrl, urls)
+      }
+    } catch (error) {
+      console.warn('[WebOS] 预缓存 App 页面失败', appUrl.href, error)
+    }
+  }
+}
+
 self.addEventListener('install', event => {
-  // cache: 'reload' 绕过 HTTP 缓存，确保新版本缓存拿到的是最新文件
-  const requests = PRECACHE.map(path => new Request(new URL(path, self.registration.scope).href, { cache: 'reload' }))
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(requests))
-  )
+  event.waitUntil((async () => {
+    const shellUrls = new Set(SHELL_ASSETS.map(scopeUrl))
+    const urls = new Set(shellUrls)
+    await collectAppAssets(urls)
+    const cache = await caches.open(CACHE_NAME)
+    // cache: 'reload' 绕过 HTTP 缓存，确保新版本缓存拿到的是最新文件
+    await cache.addAll([...shellUrls].map(href => new Request(href, { cache: 'reload' })))
+    await Promise.all(
+      [...urls]
+        .filter(href => !shellUrls.has(href))
+        .map(href => cache.add(new Request(href, { cache: 'reload' })).catch(error => {
+          console.warn('[WebOS] 预缓存失败', href, error)
+        }))
+    )
+  })())
 })
 
 self.addEventListener('activate', event => {
@@ -84,7 +156,7 @@ self.addEventListener('fetch', event => {
 async function handleNavigation(request) {
   const cache = await caches.open(CACHE_NAME)
   try {
-    const response = await fetch(request)
+    const response = await fetch(request, { cache: 'no-store' })
     if (response && response.ok) {
       cache.put(request, response.clone()).catch(() => {})
     }
@@ -102,20 +174,20 @@ async function handleNavigation(request) {
   }
 }
 
-// 静态资源：先命中缓存（?v= 变化的资源自然回源），缓存优先保证离线可用
+// 静态资源：网络优先保证改动即时生效，断网回退缓存
 async function handleAsset(request) {
   const cache = await caches.open(CACHE_NAME)
-  const cached = await cache.match(request)
-  if (cached) {
-    return cached
-  }
   try {
-    const response = await fetch(request)
+    const response = await fetch(request, { cache: 'no-store' })
     if (response && response.ok && response.type === 'basic') {
       cache.put(request, response.clone()).catch(() => {})
     }
     return response
   } catch (error) {
+    const cached = await cache.match(request)
+    if (cached) {
+      return cached
+    }
     const fallback = await cache.match(request, { ignoreSearch: true })
     if (fallback) {
       return fallback

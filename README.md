@@ -45,7 +45,7 @@ node --test apps/text-diff/diff-engine.test.js
 | `icons/` | 192 / 512 / maskable / apple-touch 图标 |
 | `js/pwa.js` | 外壳侧安装提示、更新检测与状态广播（`app:pwa` / `host:pwa-status`） |
 
-- 首次访问后自动完成预缓存，断网可继续打开桌面与全部 App；预缓存清单变化（新增/删除文件）或缓存策略调整时，递增 `sw.js` 的 `CACHE_VERSION`。
+- 首次访问后自动完成预缓存，断网可继续打开桌面与全部 App；`sw.js` 安装时会从 `js/registry.js` 自动解析各 App 页面及其引用的本地 CSS/JS 并加入预缓存。
 - 安装：Chrome / Edge 判定可安装时，任务栏时钟左侧出现安装按钮；也可在「设置 → 离线与安装」中安装。安装后以独立窗口运行。
 - 更新：检测到新版本时安装按钮变为「更新」（带提示点），点击确认后刷新，旧缓存自动清理。
 - 远程桌面背景不进入缓存，断网期间回退纯色背景；数据仍只保存在 `localStorage`。
@@ -61,6 +61,6 @@ python3 -m http.server 8080
 # 浏览器访问 http://localhost:8080/
 ```
 
-修改 App 页面、`shared/`、`js/` 或 `css/` 后，需同步更新 `js/registry.js` 的 `APP_VERSION` 与各页面本地资源引用处的 `?v=`（两者保持一致），否则浏览器可能命中旧缓存；涉及 `sw.js` 预缓存清单或缓存策略时，还要递增 `sw.js` 的 `CACHE_VERSION`。
+修改 App 页面、`shared/`、`js/` 或 `css/` 后无需更新版本号：静态资源采用网络优先并回退离线缓存，刷新页面即可拿到最新文件。新增 App 只需在 `apps/<id>/` 下创建页面并在 `js/registry.js` 的 `APPS` 中登记，无需修改 `index.html` 或 `sw.js`；仅当需要强制清空旧离线缓存时才递增 `sw.js` 的 `CACHE_VERSION`。
 
 记事本与代码运行器的文件库是全局共享键 `webos:files`，单个文件上限 1MB；桌面图标从该键读取，导出按钮才写入本地下载目录。

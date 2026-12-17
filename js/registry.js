@@ -1,5 +1,3 @@
-const APP_VERSION = '10'
-
 const APPS = [
   {
     id: 'notepad',

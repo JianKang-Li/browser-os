@@ -113,7 +113,7 @@ const WM = (() => {
     el.innerHTML = template(app, id)
     win.el = el
     win.iframe = el.querySelector('iframe')
-    win.iframe.src = `${app.url}?v=${APP_VERSION}`
+    win.iframe.src = app.url
     setRect(win, initialRect(app))
     el.querySelector('.window-title').textContent = app.name
     layer.appendChild(el)
