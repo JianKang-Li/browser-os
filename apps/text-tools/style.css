@@ -1,0 +1,35 @@
+.tt-toolbar-label {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.toolbar .tt-select {
+  min-width: 168px;
+  padding: 5px 8px;
+  font-size: 13px;
+  color: #d4d4d4;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  outline: none;
+}
+
+.toolbar .tt-select:focus {
+  border-color: var(--accent);
+}
+
+.toolbar .tt-indent-select {
+  min-width: 88px;
+}
+
+.tt-live-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.status-bar .status-error {
+  color: #ffe08a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -65,7 +65,10 @@
         const find = createFindReplace({
           textarea: editor,
           host: $('findPanel'),
-          onReplaceAll: count => ctx.notify(`已替换 ${count} 处`, 'success')
+          onReplaceAll: (count, truncated) => ctx.notify(
+            truncated ? `匹配超过 ${count} 处，仅替换了前 ${count} 处` : `已替换 ${count} 处`,
+            'success'
+          )
         })
 
         const saveDraft = debounce(() => {
@@ -118,6 +121,7 @@
           markDirty(false)
           applyMeta()
           updateStats()
+          find.refresh()
           saveDraft()
           editor.focus()
           editor.setSelectionRange(0, 0)
@@ -290,8 +294,12 @@
           }
         })
 
-        window.onHostBeforeClose = () => !dirty
-          || Dialog.confirm('当前内容尚未保存到文件，确定关闭吗？', { title: '关闭窗口', okText: '关闭' })
+        window.onHostBeforeClose = () => {
+          saveDraft.flush()
+          return !dirty || Dialog.confirm('当前内容尚未保存到文件，确定关闭吗？', { title: '关闭窗口', okText: '关闭' })
+        }
+
+        window.addEventListener('pagehide', () => saveDraft.flush())
 
         window.addEventListener('storage', event => {
           if (event.key !== 'webos:files') {

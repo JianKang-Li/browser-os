@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-一期已完成桌面外壳与 6 个 App，验收中；已支持 PWA 离线缓存与安装到桌面，二期规划见需求文档第 9 节。
+一期已完成桌面外壳与 8 个 App，验收中；已支持 PWA 离线缓存与安装到桌面，二期规划见需求文档第 9 节。
 
 - 需求文档：[docs/需求文档.md](docs/需求文档.md)
 - 代码来源：本地 `codeRun`（代码运行器、编码转换、Token 额度计算）
@@ -19,6 +19,8 @@
 | 代码运行器 | 迁自 codeRun，JS 编辑运行与 console 输出、文件库 |
 | 编码转换 | 迁自 codeRun tools.html 的 Base64 面板，新增 URL（encodeURI / encodeURIComponent）编码与解码 |
 | Token 额度计算 | 迁自 codeRun tools.html；输入单位可选 M/B/T，结果自动换算合适单位（最小 M） |
+| 时间戳转换 | 新增，Unix 时间戳（秒/毫秒自动识别）与日期时间互转、当前时间戳复制、本地/UTC/ISO/相对时间展示 |
+| 文本处理工具集 | 新增，大小写转换、行排序/去重/去空行/去空白、缩进与换行符处理、JSON/HTML 转义与反转义、文本统计 |
 | 设置 | 单例，桌面背景（远程图片 URL）、任务栏选项、数据导出/导入/清除 |
 
 ## 共享模块
@@ -34,6 +36,7 @@
 
 ```bash
 node --test apps/text-diff/diff-engine.test.js
+node --test apps/text-tools/operations.test.js
 ```
 
 ## PWA 与离线

@@ -238,15 +238,12 @@
             ctx.notify('没有可复制的内容', 'error')
             return
           }
-          const done = () => ctx.notify('已复制到剪贴板', 'success')
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(output.value).then(done, () => ctx.notify('复制失败', 'error'))
-          } else {
-            output.select()
-            document.execCommand('copy')
-            done()
-          }
+          copyText(output.value).then(ok => {
+            ctx.notify(ok ? '已复制到剪贴板' : '复制失败', ok ? 'success' : 'error')
+          })
         })
+
+        window.addEventListener('pagehide', () => saveDraft.flush())
 
         input.addEventListener('input', () => {
           updateStats()

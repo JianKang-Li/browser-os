@@ -3,6 +3,9 @@ let pinned = []
 let notifyTimer = null
 let clockTimer = null
 let menuCloseTimer = null
+let backgroundTimer = null
+let backgroundToken = 0
+let backgroundProbe = null
 
 const fileStore = FileStore.create()
 const FILE_ICON = '<svg viewBox="0 0 24 24"><path d="M13,9V3.5L18.5,9M6,2H14L20,8V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V4C4,2.89 4.89,2 6,2M8,13H16V15H8V13M8,17H16V19H8V17Z"/></svg>'
@@ -40,7 +43,7 @@ function normalizeSettings(raw) {
         to: typeof gradient.to === 'string' ? gradient.to : base.background.gradient.to,
         angle: Number.isFinite(Number(gradient.angle)) ? clamp(Number(gradient.angle), 0, 360) : base.background.gradient.angle
       },
-      url: typeof bg.url === 'string' ? bg.url : '',
+      url: normalizeHttpUrl(bg.url),
       fit: bg.fit === 'contain' ? 'contain' : 'cover',
       repeat: Boolean(bg.repeat),
       overlay: Number.isFinite(Number(bg.overlay)) ? clamp(Number(bg.overlay), 0, 0.8) : base.background.overlay,
@@ -78,9 +81,14 @@ function applySettings(raw) {
 function applyBackground(bg) {
   const layer = $('desktopBg')
   const overlay = $('desktopOverlay')
-  const probe = new Image()
-  let settled = false
-  clearTimeout(applyBackground.timer)
+  const token = ++backgroundToken
+  clearTimeout(backgroundTimer)
+  backgroundTimer = null
+  if (backgroundProbe) {
+    backgroundProbe.onload = null
+    backgroundProbe.onerror = null
+    backgroundProbe = null
+  }
   layer.style.filter = bg.blur ? `blur(${bg.blur}px)` : ''
   layer.style.backgroundImage = ''
   layer.style.backgroundSize = ''
@@ -96,31 +104,42 @@ function applyBackground(bg) {
     layer.style.backgroundImage = `linear-gradient(${bg.gradient.angle}deg, ${bg.gradient.from}, ${bg.gradient.to})`
     return
   }
-  const url = bg.url.trim()
+  const url = normalizeHttpUrl(bg.url)
   if (!url) {
     return
   }
-  const fail = () => {
-    if (settled) {
-      return
+  const probe = new Image()
+  backgroundProbe = probe
+  let settled = false
+  const settle = () => {
+    if (settled || token !== backgroundToken) {
+      return false
     }
     settled = true
-    clearTimeout(applyBackground.timer)
+    if (backgroundProbe === probe) {
+      backgroundProbe = null
+    }
+    clearTimeout(backgroundTimer)
+    backgroundTimer = null
+    return true
+  }
+  const fail = () => {
+    if (!settle()) {
+      return
+    }
     layer.style.backgroundImage = ''
     notify('背景图片加载失败，已回退默认背景', 'error')
   }
   probe.onload = () => {
-    if (settled) {
+    if (!settle()) {
       return
     }
-    settled = true
-    clearTimeout(applyBackground.timer)
-    layer.style.backgroundImage = `url("${url.replace(/"/g, '%22')}")`
+    layer.style.backgroundImage = `url("${url}")`
     layer.style.backgroundSize = bg.repeat ? 'auto' : bg.fit
     layer.style.backgroundRepeat = bg.repeat ? 'repeat' : 'no-repeat'
   }
   probe.onerror = fail
-  applyBackground.timer = setTimeout(fail, 5000)
+  backgroundTimer = setTimeout(fail, 5000)
   probe.src = url
 }
 
@@ -374,7 +393,7 @@ function startTaskbarSort(event, button) {
 function showTaskbarMenu(appId, anchor, wins) {
   clearTimeout(menuCloseTimer)
   const menu = $('taskbarMenu')
-  menu.innerHTML = wins.map((win, index) => `<button class="taskbar-menu-item" data-id="${win.id}"><span class="menu-title">${escapeHtml(win.title || win.app.name)} (${index + 1})</span></button>`).join('')
+  menu.innerHTML = wins.map((win, index) => `<button class="taskbar-menu-item" data-id="${escapeHtml(win.id)}"><span class="menu-title">${escapeHtml(win.title || win.app.name)} (${index + 1})</span></button>`).join('')
   menu.classList.add('open')
   const rect = anchor.getBoundingClientRect()
   menu.style.left = `${clamp(rect.left, 8, window.innerWidth - menu.offsetWidth - 8)}px`
@@ -566,7 +585,9 @@ function migrateLegacy() {
     }
     const target = `webos:${appId}:legacy:draft`
     if (loadLS(target) === null) {
-      saveLS(target, value)
+      if (!saveLS(target, value)) {
+        continue
+      }
       saveLS(`webos:lastInstance:${appId}`, 'legacy')
     }
     removeLS(oldKey)

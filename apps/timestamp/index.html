@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>时间戳转换</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../shared/app.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="../../js/utils.js"></script>
+  <script src="../../shared/app-utils.js"></script>
+  <script src="app.js"></script>
+</head>
+
+<body class="app-root">
+  <div class="toolbar">
+    <button class="toolbar-btn" id="nowBtn" type="button" title="在输入框中填入当前本地时间">填入现在</button>
+    <button class="toolbar-btn" id="clearBtn" type="button" title="清空输入">清空</button>
+    <div class="toolbar-spacer"></div>
+    <span class="ts-live-hint" title="输入时间戳或日期时间后自动转换">输入时自动转换</span>
+  </div>
+
+  <div class="form-body ts-body">
+    <section class="ts-card">
+      <div class="ts-card-head">
+        <span class="ts-card-title">输入</span>
+        <span class="ts-hint">Unix 时间戳（绝对值小于 1e11 按秒，其余按毫秒）或 YYYY-MM-DD HH:mm:ss</span>
+      </div>
+      <input id="tsInput" class="ts-input" type="text" autocomplete="off" spellcheck="false"
+        aria-label="时间戳或日期时间"
+        placeholder="例如：1766011200、1766011200123、2026-12-18 10:00:00、2026-12-18T10:00:00+08:00">
+    </section>
+
+    <section class="ts-card">
+      <div class="ts-card-head">
+        <span class="ts-card-title">当前时间</span>
+        <span class="ts-hint" id="tzLabel"></span>
+      </div>
+      <div class="ts-rows">
+        <div class="ts-row">
+          <span class="ts-label">本地时间</span>
+          <span class="ts-value" id="nowLocal">—</span>
+          <button class="panel-action-btn" type="button" data-copy-target="nowLocal">复制</button>
+        </div>
+        <div class="ts-row">
+          <span class="ts-label">时间戳（秒）</span>
+          <span class="ts-value" id="nowSeconds">—</span>
+          <button class="panel-action-btn" type="button" data-copy-target="nowSeconds">复制</button>
+        </div>
+        <div class="ts-row">
+          <span class="ts-label">时间戳（毫秒）</span>
+          <span class="ts-value" id="nowMillis">—</span>
+          <button class="panel-action-btn" type="button" data-copy-target="nowMillis">复制</button>
+        </div>
+        <div class="ts-row">
+          <span class="ts-label">UTC 时间</span>
+          <span class="ts-value" id="nowUtc">—</span>
+          <button class="panel-action-btn" type="button" data-copy-target="nowUtc">复制</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="ts-card">
+      <div class="ts-card-head">
+        <span class="ts-card-title">转换结果</span>
+        <span class="ts-hint" id="resultKind"></span>
+      </div>
+      <div class="hint" id="resultEmpty">输入时间戳或日期时间后自动转换，结果显示在这里。</div>
+      <div class="ts-error hidden" id="resultError"></div>
+      <div class="ts-rows hidden" id="resultRows">
+        <div class="ts-row">
+          <span class="ts-label">本地时间</span>
+          <span class="ts-value" id="resLocal">—</span>
+          <button class="panel-action-btn" type="button" data-copy-target="resLocal">复制</button>
+        </div>
+        <div class="ts-row">
+          <span class="ts-label">UTC 时间</span>
+          <span class="ts-value" id="resUtc">—</span>
+          <button class="panel-action-btn" type="button" data-copy-target="resUtc">复制</button>
+        </div>
+        <div class="ts-row">
+          <span class="ts-label">ISO 8601</span>
+          <span class="ts-value" id="resIso">—</span>
+          <button class="panel-action-btn" type="button" data-copy-target="resIso">复制</button>
+        </div>
+        <div class="ts-row">
+          <span class="ts-label">时间戳（秒）</span>
+          <span class="ts-value" id="resSeconds">—</span>
+          <button class="panel-action-btn" type="button" data-copy-target="resSeconds">复制</button>
+        </div>
+        <div class="ts-row">
+          <span class="ts-label">时间戳（毫秒）</span>
+          <span class="ts-value" id="resMillis">—</span>
+          <button class="panel-action-btn" type="button" data-copy-target="resMillis">复制</button>
+        </div>
+        <div class="ts-row">
+          <span class="ts-label">相对时间</span>
+          <span class="ts-value" id="resRelative">—</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-item" id="statusText">请输入时间戳或日期时间</div>
+    <div class="status-right">
+      <div class="status-item" id="localZone">—</div>
+    </div>
+  </div>
+</body>
+
+</html>

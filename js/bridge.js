@@ -9,6 +9,10 @@ const Bridge = (() => {
   }
 
   function handleMessage(event) {
+    const expectedOrigin = window.location.origin
+    if (expectedOrigin !== 'null' && event.origin !== expectedOrigin) {
+      return
+    }
     const win = WM.findBySource(event.source)
     if (!win) {
       return

@@ -157,6 +157,9 @@
       if (event.key !== 'Escape') {
         return
       }
+      if (Dialog.isOpen()) {
+        return
+      }
       if (event.target instanceof HTMLElement && event.target.classList.contains('file-rename')) {
         return
       }

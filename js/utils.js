@@ -25,14 +25,52 @@ const removeLS = key => {
 
 function debounce(fn, delay) {
   let timer = null
-  return function (...args) {
-    clearTimeout(timer)
-    timer = setTimeout(() => fn.apply(this, args), delay)
+  let lastArgs = null
+  let lastThis = null
+  function invoke() {
+    timer = null
+    const args = lastArgs
+    const context = lastThis
+    lastArgs = null
+    lastThis = null
+    fn.apply(context, args)
   }
+  function debounced(...args) {
+    lastArgs = args
+    lastThis = this
+    clearTimeout(timer)
+    timer = setTimeout(invoke, delay)
+  }
+  debounced.cancel = () => {
+    clearTimeout(timer)
+    timer = null
+    lastArgs = null
+    lastThis = null
+  }
+  debounced.flush = () => {
+    if (timer === null) {
+      return
+    }
+    clearTimeout(timer)
+    invoke()
+  }
+  return debounced
 }
 
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max)
+}
+
+function normalizeHttpUrl(url) {
+  if (typeof url !== 'string' || !url.trim()) {
+    return ''
+  }
+  try {
+    const parsed = new URL(url.trim())
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : ''
+  } catch (e) {
+    return ''
+  }
 }
 
 function escapeHtml(text) {
@@ -80,4 +118,35 @@ function formatDate(date) {
 
 function formatStamp(date) {
   return `${formatDate(date).replace(/-/g, '')}-${pad2(date.getHours())}${pad2(date.getMinutes())}${pad2(date.getSeconds())}`
+}
+
+function fallbackCopyText(text) {
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.style.position = 'fixed'
+  area.style.top = '-1000px'
+  area.style.left = '-1000px'
+  area.style.opacity = '0'
+  document.body.appendChild(area)
+  area.select()
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch (e) {
+    ok = false
+  }
+  area.remove()
+  return ok
+}
+
+function copyText(text) {
+  const value = String(text)
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(value).then(
+      () => true,
+      () => fallbackCopyText(value)
+    )
+  }
+  return Promise.resolve(fallbackCopyText(value))
 }

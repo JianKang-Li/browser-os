@@ -74,6 +74,10 @@
     if (event.source !== window.parent) {
       return
     }
+    const expectedOrigin = window.location.origin
+    if (expectedOrigin !== 'null' && event.origin !== expectedOrigin) {
+      return
+    }
     const message = event.data
     if (!message || typeof message !== 'object') {
       return

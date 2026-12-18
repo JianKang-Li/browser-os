@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文本处理工具集</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../shared/app.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="../../js/utils.js"></script>
+  <script src="../../shared/app-utils.js"></script>
+  <script src="operations.js"></script>
+  <script src="app.js"></script>
+</head>
+
+<body class="app-root">
+  <div class="toolbar">
+    <label class="tt-toolbar-label" for="opSelect">操作</label>
+    <select id="opSelect" class="tt-select" title="选择要执行的文本处理操作"></select>
+    <label class="tt-toolbar-label" for="indentSelect">缩进</label>
+    <select id="indentSelect" class="tt-select tt-indent-select" title="缩进单位">
+      <option value="2">2 空格</option>
+      <option value="4">4 空格</option>
+      <option value="tab">Tab</option>
+    </select>
+    <div class="toolbar-separator"></div>
+    <button class="toolbar-btn" id="swapBtn" type="button" title="把输出移到输入，便于继续处理">互换</button>
+    <button class="toolbar-btn" id="clearBtn" type="button" title="清空输入和输出">清空</button>
+    <div class="toolbar-spacer"></div>
+    <span class="tt-live-hint" title="输入或切换操作后自动处理">输入时自动处理</span>
+  </div>
+
+  <div class="split-body">
+    <div class="wb-panel">
+      <div class="panel-header">
+        <div class="tab-active">输入</div>
+        <div class="panel-actions">
+          <button class="panel-action-btn" id="pasteBtn" type="button" title="从剪贴板粘贴">粘贴</button>
+          <button class="panel-action-btn" id="loadFileBtn" type="button" title="从本地文本文件载入（UTF-8，≤2MB）">载入文件</button>
+          <button class="panel-action-btn" id="clearInputBtn" type="button">清空</button>
+        </div>
+      </div>
+      <textarea id="input" class="app-textarea" spellcheck="false"
+        placeholder="在此输入或粘贴需要处理的文本…&#10;&#10;选择操作后自动把结果输出到下方，可多次互换后连续处理"></textarea>
+      <input type="file" id="fileInput" accept="text/*,.txt,.md,.log,.json,.csv,.js,.ts,.jsx,.tsx,.css,.html,.xml,.yaml,.yml,.ini,.conf,.sql,.py,.java,.c,.cpp,.h,.sh,.bat,.ps1,.vue" hidden>
+    </div>
+
+    <div class="wb-panel">
+      <div class="panel-header">
+        <div class="tab-active">输出</div>
+        <div class="panel-actions">
+          <button class="panel-action-btn" id="copyBtn" type="button" title="复制输出结果">复制</button>
+          <button class="panel-action-btn" id="downloadBtn" type="button" title="将输出结果下载为文本文件">下载</button>
+          <button class="panel-action-btn" id="clearOutputBtn" type="button">清空</button>
+        </div>
+      </div>
+      <textarea id="output" class="app-textarea" readonly spellcheck="false" placeholder="处理结果将显示在这里"></textarea>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-item" id="inputStats">输入：0 行 · 0 字符</div>
+    <div class="status-item status-error hidden" id="errorStatus"></div>
+    <div class="status-right">
+      <div class="status-item" id="outputStats">输出：0 行 · 0 字符 · 0 字节</div>
+    </div>
+  </div>
+</body>
+
+</html>

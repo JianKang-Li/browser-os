@@ -40,6 +40,22 @@ const APPS = [
     icon: '<svg viewBox="0 0 24 24"><path d="M7,2H17A2,2 0 0,1 19,4V20A2,2 0 0,1 17,22H7A2,2 0 0,1 5,20V4A2,2 0 0,1 7,2M7,4V8H17V4H7M7,10V12H9V10H7M11,10V12H13V10H11M15,10V12H17V10H15M7,14V16H9V14H7M11,14V16H13V14H11M15,14V16H17V14H15M7,18V20H9V18H7M11,18V20H13V18H11M15,18V20H17V18H15Z"/></svg>'
   },
   {
+    id: 'timestamp',
+    name: '时间戳转换',
+    url: 'apps/timestamp/index.html',
+    width: 760,
+    height: 620,
+    icon: '<svg viewBox="0 0 24 24"><path d="M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM12.5,7H11v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z"/></svg>'
+  },
+  {
+    id: 'text-tools',
+    name: '文本处理工具集',
+    url: 'apps/text-tools/index.html',
+    width: 900,
+    height: 640,
+    icon: '<svg viewBox="0 0 24 24"><path d="M19,3H5C3.89,3 3,3.89 3,5V19C3,20.1 3.89,21 5,21H19C20.1,21 21,20.1 21,19V5C21,3.89 20.11,3 19,3M17,9H7V7H17V9M17,13H7V11H17V13M14,17H7V15H14V17Z"/></svg>'
+  },
+  {
     id: 'settings',
     name: '设置',
     url: 'apps/settings/index.html',

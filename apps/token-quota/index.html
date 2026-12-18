@@ -173,15 +173,12 @@
             `已用 Token：${usedText(result)}\n` +
             `已用占比：${trimNum(result.percent)}%\n` +
             `剩余可用：${quotaText(result.remain)}`
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(
-              () => ctx.notify('已复制结果', 'success'),
-              () => ctx.notify('复制失败', 'error')
-            )
-          } else {
-            ctx.notify('当前浏览器不支持复制', 'error')
-          }
+          copyText(text).then(ok => {
+            ctx.notify(ok ? '已复制结果' : '复制失败', ok ? 'success' : 'error')
+          })
         }
+
+        window.addEventListener('pagehide', () => saveDraft.flush())
 
         $('calcBtn').addEventListener('click', updateQuota)
         $('copyBtn').addEventListener('click', copyResult)

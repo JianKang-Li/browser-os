@@ -101,7 +101,8 @@ const WM = (() => {
         return existing
       }
     }
-    const id = options.instanceId || nextId(appId)
+    const requestedId = options.instanceId
+    const id = typeof requestedId === 'string' && /^[a-z0-9-]+$/.test(requestedId) ? requestedId : nextId(appId)
     if (windows.has(id)) {
       focus(id)
       return windows.get(id)
@@ -268,11 +269,6 @@ const WM = (() => {
       restore(id)
       return
     }
-    if (win.state === 'focus') {
-      activeId = id
-      emit()
-      return
-    }
     activeId = id
     win.z = ++zCounter
     win.el.style.zIndex = String(win.z)
@@ -371,6 +367,10 @@ const WM = (() => {
       return
     }
     if (enabled) {
+      if (win.state === 'focus') {
+        focus(id)
+        return
+      }
       for (const other of windows.values()) {
         if (other.state === 'focus') {
           exitFocus(other)
@@ -394,7 +394,7 @@ const WM = (() => {
     if (win.state !== 'focus') {
       return
     }
-    win.state = win.prevState || 'normal'
+    win.state = win.prevState === 'maximized' ? 'maximized' : 'normal'
     win.el.classList.remove('focus-mode')
     document.body.classList.remove('focus-mode')
     if (win.state === 'maximized') {
@@ -498,8 +498,11 @@ const WM = (() => {
 
   function closeAll(appId) {
     for (const win of ofApp(appId)) {
-      win.dirty = false
-      destroy(win)
+      if (win.dirty) {
+        close(win.id)
+      } else {
+        destroy(win)
+      }
     }
   }
 
@@ -518,17 +521,26 @@ const WM = (() => {
     }
   }
 
+  function clampToWorkarea(rect, area) {
+    const w = Math.min(rect.w, window.innerWidth)
+    const h = Math.min(rect.h, area.h)
+    const x = clamp(rect.x, 60 - w, window.innerWidth - 60)
+    const y = clamp(rect.y, 0, Math.max(0, area.h - 32))
+    return { x, y, w, h }
+  }
+
   function handleViewportResize() {
     const area = workarea()
     for (const win of windows.values()) {
+      if (win.restoreRect) {
+        win.restoreRect = clampToWorkarea(win.restoreRect, area)
+      }
       if (win.state === 'focus') {
         setRect(win, { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight })
       } else if (win.state === 'maximized') {
         setRect(win, area)
       } else {
-        const x = clamp(win.rect.x, 60 - win.rect.w, window.innerWidth - 60)
-        const y = clamp(win.rect.y, 0, Math.max(0, area.h - 32))
-        setRect(win, { x, y, w: Math.min(win.rect.w, window.innerWidth), h: Math.min(win.rect.h, area.h) })
+        setRect(win, clampToWorkarea(win.rect, area))
       }
     }
   }

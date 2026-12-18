@@ -155,9 +155,10 @@
             <tr><td>Ctrl + Shift + S</td><td>记事本另存为</td></tr>
             <tr><td>Ctrl + O</td><td>记事本打开文件</td></tr>
             <tr><td>Ctrl + N</td><td>记事本新建</td></tr>
-            <tr><td>Ctrl + Enter</td><td>代码运行器运行；编码转换：编码；文本比较：立即比较</td></tr>
+            <tr><td>Ctrl + Enter</td><td>代码运行器运行；编码转换：编码；文本比较：立即比较；时间戳转换：立即转换；文本处理工具集：应用当前操作</td></tr>
             <tr><td>Ctrl + Shift + Enter</td><td>编码转换：解码</td></tr>
             <tr><td>Ctrl + F / Ctrl + H</td><td>查找替换（记事本、代码运行器）</td></tr>
+            <tr><td>F3</td><td>打开查找替换（记事本、代码运行器）</td></tr>
             <tr><td>Tab / Shift + Tab</td><td>代码运行器缩进 / 反缩进</td></tr>
             <tr><td>Alt + ↑ / Alt + ↓</td><td>文本比较：上一处 / 下一处差异</td></tr>
           </tbody>
@@ -213,13 +214,13 @@
               gradient: {
                 from: typeof gradient.from === 'string' ? gradient.from : base.background.gradient.from,
                 to: typeof gradient.to === 'string' ? gradient.to : base.background.gradient.to,
-                angle: Number.isFinite(Number(gradient.angle)) ? Number(gradient.angle) : base.background.gradient.angle
+                angle: Number.isFinite(Number(gradient.angle)) ? clamp(Number(gradient.angle), 0, 360) : base.background.gradient.angle
               },
-              url: typeof bg.url === 'string' ? bg.url : '',
+              url: normalizeHttpUrl(bg.url),
               fit: bg.fit === 'contain' ? 'contain' : 'cover',
               repeat: Boolean(bg.repeat),
-              overlay: Number.isFinite(Number(bg.overlay)) ? Number(bg.overlay) : base.background.overlay,
-              blur: Number.isFinite(Number(bg.blur)) ? Number(bg.blur) : base.background.blur
+              overlay: Number.isFinite(Number(bg.overlay)) ? clamp(Number(bg.overlay), 0, 0.8) : base.background.overlay,
+              blur: Number.isFinite(Number(bg.blur)) ? clamp(Number(bg.blur), 0, 20) : base.background.blur
             },
             taskbar: {
               showLabels: taskbar.showLabels !== false,
@@ -281,15 +282,6 @@
           }
         }
 
-        function isValidUrl(url) {
-          try {
-            const parsed = new URL(url)
-            return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-          } catch (e) {
-            return false
-          }
-        }
-
         const saveSettings = debounce(() => {
           let config
           try {
@@ -303,13 +295,14 @@
               ctx.notify('请填写背景图片地址', 'error')
               return
             }
-            if (!isValidUrl(config.background.url)) {
+            if (!normalizeHttpUrl(config.background.url)) {
               $('bgUrl').classList.add('error')
               ctx.notify('背景图片地址必须是 http/https 链接', 'error')
               return
             }
           }
           $('bgUrl').classList.remove('error')
+          config.background.url = normalizeHttpUrl(config.background.url)
           ctx.saveSettings(config)
         }, 200)
 
@@ -464,13 +457,15 @@
           return true
         }
 
-        async function applyImportedData(data, keys, message) {
-          const confirmed = await Dialog.confirm(
-            `将覆盖当前数据（共 ${keys.length} 项）并刷新页面，是否继续？`,
-            { title: '导入数据', okText: '覆盖并导入', danger: true }
-          )
-          if (!confirmed) {
-            return
+        async function applyImportedData(data, keys, message, skipConfirm) {
+          if (!skipConfirm) {
+            const confirmed = await Dialog.confirm(
+              `将覆盖当前数据（共 ${keys.length} 项）并刷新页面，是否继续？`,
+              { title: '导入数据', okText: '覆盖并导入', danger: true }
+            )
+            if (!confirmed) {
+              return
+            }
           }
           let backup
           try {
@@ -542,7 +537,7 @@
             if (!confirmed) {
               return
             }
-            await applyImportedData(backup.data, keys, '导入完成')
+            await applyImportedData(backup.data, keys, '导入完成', true)
           }
           reader.onerror = () => ctx.notify('文件读取失败', 'error')
           reader.readAsText(file, 'utf-8')
@@ -612,6 +607,8 @@
         $('pwaInstallBtn').addEventListener('click', () => ctx.pwa('install'))
         $('pwaUpdateBtn').addEventListener('click', () => ctx.pwa('update'))
         renderPwa()
+
+        window.addEventListener('pagehide', () => saveSettings.flush())
 
         bindControls()
         fillForm(normalize(parseJSON(ctx.readGlobal('webos:settings'), null)))

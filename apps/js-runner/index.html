@@ -93,7 +93,10 @@
           textarea: code,
           host: $('findPanel'),
           overlay,
-          onReplaceAll: count => ctx.notify(`已替换 ${count} 处`, 'success')
+          onReplaceAll: (count, truncated) => ctx.notify(
+            truncated ? `匹配超过 ${count} 处，仅替换了前 ${count} 处` : `已替换 ${count} 处`,
+            'success'
+          )
         })
 
         const saveDraft = debounce(() => {
@@ -121,6 +124,7 @@
           markDirty(false)
           updateLineNumbers()
           updateCursorInfo()
+          find.refresh()
           saveDraft()
           code.focus()
           code.setSelectionRange(0, 0)
@@ -141,6 +145,7 @@
         }
 
         function syncOverlay() {
+          lineNumbers.scrollTop = code.scrollTop
           overlay.scrollTop = code.scrollTop
           overlay.scrollLeft = code.scrollLeft
         }
@@ -294,17 +299,23 @@
           event.target.value = ''
         })
 
-        function clearAll() {
+        async function clearAll() {
+          if (dirty && !(await Dialog.confirm('代码有未保存的修改，确定清空吗？', { title: '清空代码', okText: '清空' }))) {
+            return
+          }
           code.value = ''
           fileId = null
           meta.name = 'script.js'
+          meta.fileId = null
           markDirty(false)
           updateLabels()
           saveDraft()
+          saveDraft.flush()
           lastTerminal = emptyOutput
           setOutput(emptyOutput)
           updateLineNumbers()
           updateCursorInfo()
+          find.refresh()
           ctx.notify('已清空', 'success')
         }
 
@@ -313,14 +324,17 @@
             ctx.notify('无代码可复制', 'error')
             return
           }
-          const done = () => ctx.notify('已复制到剪贴板', 'success')
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(code.value).then(done, () => ctx.notify('复制失败', 'error'))
-          } else {
-            code.select()
-            document.execCommand('copy')
-            done()
-          }
+          copyText(code.value).then(ok => {
+            ctx.notify(ok ? '已复制到剪贴板' : '复制失败', ok ? 'success' : 'error')
+          })
+        }
+
+        function syncAfterCodeEdit() {
+          markDirty(true)
+          updateLineNumbers()
+          updateCursorInfo()
+          find.refresh()
+          saveDraft()
         }
 
         function dealTab(event) {
@@ -343,7 +357,7 @@
             code.value = lines.join('\n')
             const newStart = Math.max(0, start - (startLine === endLine && removed ? tab.length : 0))
             code.setSelectionRange(newStart, Math.max(newStart, end - removed * tab.length))
-            saveDraft()
+            syncAfterCodeEdit()
             event.preventDefault()
             return
           }
@@ -364,7 +378,7 @@
             code.value = text.slice(0, start) + tab + text.slice(end)
             code.setSelectionRange(start + tab.length, start + tab.length)
           }
-          saveDraft()
+          syncAfterCodeEdit()
           event.preventDefault()
         }
 
@@ -386,8 +400,6 @@
           } else if (ctrl && event.key.toLowerCase() === 'o') {
             event.preventDefault()
             openFile()
-          } else if (event.key === 'F3' && find.isOpen()) {
-            event.preventDefault()
           }
         })
 
@@ -397,6 +409,9 @@
           }
           const ctrl = event.ctrlKey || event.metaKey
           if (ctrl && (event.key.toLowerCase() === 'f' || event.key.toLowerCase() === 'h')) {
+            event.preventDefault()
+            find.open()
+          } else if (!ctrl && event.key === 'F3') {
             event.preventDefault()
             find.open()
           }
@@ -443,8 +458,12 @@
           document.addEventListener('pointerup', onUp)
         })
 
-        window.onHostBeforeClose = () => !dirty
-          || Dialog.confirm('代码有未保存的修改，确定关闭吗？', { title: '关闭窗口', okText: '关闭' })
+        window.onHostBeforeClose = () => {
+          saveDraft.flush()
+          return !dirty || Dialog.confirm('代码有未保存的修改，确定关闭吗？', { title: '关闭窗口', okText: '关闭' })
+        }
+
+        window.addEventListener('pagehide', () => saveDraft.flush())
 
         window.addEventListener('storage', event => {
           if (event.key !== 'webos:files') {

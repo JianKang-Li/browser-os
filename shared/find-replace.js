@@ -1,4 +1,5 @@
 function createFindReplace(options) {
+  const MAX_MATCHES = 10000
   const textarea = options.textarea
   const host = options.host
   const overlay = options.overlay || null
@@ -26,7 +27,7 @@ function createFindReplace(options) {
   const findInput = host.querySelector('[data-role="find"]')
   const replaceInput = host.querySelector('[data-role="replace"]')
   const countEl = host.querySelector('[data-role="count"]')
-  const state = { matches: [], index: -1, caseSensitive: false, wholeWord: false, useRegex: false }
+  const state = { matches: [], index: -1, caseSensitive: false, wholeWord: false, useRegex: false, truncated: false }
 
   function isOpen() {
     return host.classList.contains('open')
@@ -44,9 +45,11 @@ function createFindReplace(options) {
   }
 
   function closePanel() {
+    debouncedPerform.cancel()
     host.classList.remove('open')
     state.matches = []
     state.index = -1
+    state.truncated = false
     findInput.classList.remove('error')
     countEl.textContent = ''
     countEl.classList.remove('no-matches')
@@ -67,9 +70,13 @@ function createFindReplace(options) {
   }
 
   function perform() {
+    if (!isOpen()) {
+      return
+    }
     const query = findInput.value
     state.matches = []
     state.index = -1
+    state.truncated = false
     findInput.classList.remove('error')
     if (!query) {
       updateCount()
@@ -88,16 +95,19 @@ function createFindReplace(options) {
     }
     const text = textarea.value
     let match
+    let truncated = false
     while ((match = regex.exec(text)) !== null) {
       if (match[0].length === 0) {
         regex.lastIndex += 1
         continue
       }
       state.matches.push({ start: match.index, length: match[0].length })
-      if (state.matches.length >= 10000) {
+      if (state.matches.length >= MAX_MATCHES) {
+        truncated = regex.exec(text) !== null
         break
       }
     }
+    state.truncated = truncated
     if (state.matches.length) {
       state.index = 0
       scrollToCurrent()
@@ -118,7 +128,7 @@ function createFindReplace(options) {
       countEl.classList.add('no-matches')
       return
     }
-    countEl.textContent = `${state.index + 1}/${total}`
+    countEl.textContent = state.truncated ? `${state.index + 1}/${total}+` : `${state.index + 1}/${total}`
     countEl.classList.remove('no-matches')
   }
 
@@ -197,6 +207,7 @@ function createFindReplace(options) {
       return
     }
     const total = state.matches.length
+    const truncated = state.truncated
     const text = textarea.value
     const replacement = replaceInput.value
     let out = ''
@@ -210,9 +221,10 @@ function createFindReplace(options) {
     fireChange()
     state.matches = []
     state.index = -1
+    state.truncated = false
     updateCount()
     renderHighlights()
-    onReplaceAll(total)
+    onReplaceAll(total, truncated)
   }
 
   function toggleOption(name, button) {
@@ -221,7 +233,8 @@ function createFindReplace(options) {
     perform()
   }
 
-  findInput.addEventListener('input', debounce(perform, 120))
+  const debouncedPerform = debounce(perform, 120)
+  findInput.addEventListener('input', debouncedPerform)
   findInput.addEventListener('keydown', event => {
     if (event.key === 'Enter') {
       event.preventDefault()
