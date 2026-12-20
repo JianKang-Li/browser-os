@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="../../shared/app.css">
   <link rel="stylesheet" href="../../shared/dialog.css">
   <script src="../../js/utils.js"></script>
+  <script src="../../shared/settings-store.js"></script>
   <script src="../../shared/dialog.js"></script>
   <script src="../../shared/app-utils.js"></script>
 </head>
@@ -119,6 +120,7 @@
         <div class="data-note">
           导出内容包含设置、任务栏顺序与所有应用的草稿。导入会覆盖当前数据，并在导入前自动备份一份到浏览器本地存储。
         </div>
+        <div class="hint">系统设置同时保存为文件管理器中可见的「设置.json」（桌面图标区不显示该文件）。可在文件管理器中用记事本打开该文件，保存修改即等于修改设置并立即生效。</div>
         <h3>清除数据</h3>
         <div class="hint">删除本机上 WebOS 的全部数据（设置、任务栏顺序、应用草稿与备份），操作不可撤销。</div>
         <div class="buttons-row">
@@ -182,52 +184,11 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       WebOS.init(ctx => {
-        const DEFAULT_SETTINGS = {
-          version: 1,
-          background: {
-            type: 'color',
-            color: '#1e1e1e',
-            gradient: { from: '#1e1e1e', to: '#2d2d2d', angle: 135 },
-            url: '',
-            fit: 'cover',
-            repeat: false,
-            overlay: 0.35,
-            blur: 0
-          },
-          taskbar: { showLabels: true, align: 'left', clock24h: true }
-        }
-
         const sections = document.querySelectorAll('.settings-section')
         const nav = $('settingsNav')
 
         function normalize(raw) {
-          const base = JSON.parse(JSON.stringify(DEFAULT_SETTINGS))
-          const source = raw && typeof raw === 'object' ? raw : {}
-          const bg = source.background || {}
-          const gradient = bg.gradient || {}
-          const taskbar = source.taskbar || {}
-          return {
-            version: 1,
-            background: {
-              type: ['color', 'gradient', 'image'].includes(bg.type) ? bg.type : base.background.type,
-              color: typeof bg.color === 'string' ? bg.color : base.background.color,
-              gradient: {
-                from: typeof gradient.from === 'string' ? gradient.from : base.background.gradient.from,
-                to: typeof gradient.to === 'string' ? gradient.to : base.background.gradient.to,
-                angle: Number.isFinite(Number(gradient.angle)) ? clamp(Number(gradient.angle), 0, 360) : base.background.gradient.angle
-              },
-              url: normalizeHttpUrl(bg.url),
-              fit: bg.fit === 'contain' ? 'contain' : 'cover',
-              repeat: Boolean(bg.repeat),
-              overlay: Number.isFinite(Number(bg.overlay)) ? clamp(Number(bg.overlay), 0, 0.8) : base.background.overlay,
-              blur: Number.isFinite(Number(bg.blur)) ? clamp(Number(bg.blur), 0, 20) : base.background.blur
-            },
-            taskbar: {
-              showLabels: taskbar.showLabels !== false,
-              align: taskbar.align === 'center' ? 'center' : 'left',
-              clock24h: taskbar.clock24h !== false
-            }
-          }
+          return SettingsStore.normalize(raw)
         }
 
         function fillForm(config) {
@@ -303,7 +264,9 @@
           }
           $('bgUrl').classList.remove('error')
           config.background.url = normalizeHttpUrl(config.background.url)
-          ctx.saveSettings(config)
+          if (!ctx.saveSettings(config)) {
+            ctx.notify('浏览器存储空间不足，设置保存失败', 'error')
+          }
         }, 200)
 
         function bindControls() {
@@ -351,15 +314,21 @@
             const config = normalize(null)
             config.taskbar = readForm().taskbar
             fillForm(config)
-            ctx.saveSettings(config)
-            ctx.notify('外观已恢复默认', 'success')
+            if (ctx.saveSettings(config)) {
+              ctx.notify('外观已恢复默认', 'success')
+            } else {
+              ctx.notify('浏览器存储空间不足，设置保存失败', 'error')
+            }
           })
           $('resetTaskbar').addEventListener('click', () => {
             const config = readForm()
             config.taskbar = normalize(null).taskbar
             fillForm(config)
-            ctx.saveSettings(config)
-            ctx.notify('任务栏已恢复默认', 'success')
+            if (ctx.saveSettings(config)) {
+              ctx.notify('任务栏已恢复默认', 'success')
+            } else {
+              ctx.notify('浏览器存储空间不足，设置保存失败', 'error')
+            }
           })
         }
 
@@ -609,6 +578,15 @@
         renderPwa()
 
         window.addEventListener('pagehide', () => saveSettings.flush())
+
+        window.addEventListener('storage', event => {
+          if (event.key !== null && event.key !== 'webos:settings') {
+            return
+          }
+          saveSettings.cancel()
+          fillForm(normalize(parseJSON(event.newValue, null)))
+          ctx.notify('已同步「设置.json」的修改', 'success')
+        })
 
         bindControls()
         fillForm(normalize(parseJSON(ctx.readGlobal('webos:settings'), null)))

@@ -10,55 +10,12 @@ let backgroundProbe = null
 const fileStore = FileStore.create()
 const FILE_ICON = '<svg viewBox="0 0 24 24"><path d="M13,9V3.5L18.5,9M6,2H14L20,8V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V4C4,2.89 4.89,2 6,2M8,13H16V15H8V13M8,17H16V19H8V17Z"/></svg>'
 
-function defaultSettings() {
-  return {
-    version: 1,
-    background: {
-      type: 'color',
-      color: '#1e1e1e',
-      gradient: { from: '#1e1e1e', to: '#2d2d2d', angle: 135 },
-      url: '',
-      fit: 'cover',
-      repeat: false,
-      overlay: 0.35,
-      blur: 0
-    },
-    taskbar: { showLabels: true, align: 'left', clock24h: true }
-  }
-}
-
 function normalizeSettings(raw) {
-  const base = defaultSettings()
-  const source = raw && typeof raw === 'object' ? raw : {}
-  const bg = source.background && typeof source.background === 'object' ? source.background : {}
-  const gradient = bg.gradient && typeof bg.gradient === 'object' ? bg.gradient : {}
-  const taskbar = source.taskbar && typeof source.taskbar === 'object' ? source.taskbar : {}
-  return {
-    version: 1,
-    background: {
-      type: ['color', 'gradient', 'image'].includes(bg.type) ? bg.type : base.background.type,
-      color: typeof bg.color === 'string' ? bg.color : base.background.color,
-      gradient: {
-        from: typeof gradient.from === 'string' ? gradient.from : base.background.gradient.from,
-        to: typeof gradient.to === 'string' ? gradient.to : base.background.gradient.to,
-        angle: Number.isFinite(Number(gradient.angle)) ? clamp(Number(gradient.angle), 0, 360) : base.background.gradient.angle
-      },
-      url: normalizeHttpUrl(bg.url),
-      fit: bg.fit === 'contain' ? 'contain' : 'cover',
-      repeat: Boolean(bg.repeat),
-      overlay: Number.isFinite(Number(bg.overlay)) ? clamp(Number(bg.overlay), 0, 0.8) : base.background.overlay,
-      blur: Number.isFinite(Number(bg.blur)) ? clamp(Number(bg.blur), 0, 20) : base.background.blur
-    },
-    taskbar: {
-      showLabels: taskbar.showLabels !== false,
-      align: taskbar.align === 'center' ? 'center' : 'left',
-      clock24h: taskbar.clock24h !== false
-    }
-  }
+  return SettingsStore.normalize(raw)
 }
 
 function loadSettings() {
-  return normalizeSettings(parseJSON(loadLS('webos:settings'), null))
+  return SettingsStore.load()
 }
 
 function loadPinned() {
@@ -182,6 +139,10 @@ function renderIcons() {
     wrap.appendChild(button)
   }
   for (const file of fileStore.list()) {
+    // 系统设置文件只在文件管理器与设置相关入口中呈现，不作为桌面图标展示
+    if (file.system) {
+      continue
+    }
     const button = document.createElement('button')
     button.className = 'desktop-icon'
     button.title = file.name
@@ -204,6 +165,9 @@ function selectIcon(button) {
 }
 
 function defaultAppFor(file) {
+  if (file.system) {
+    return 'notepad'
+  }
   return /\.js$/i.test(file.name) ? 'js-runner' : 'notepad'
 }
 
@@ -243,6 +207,10 @@ function downloadFileEntry(file) {
 }
 
 async function renameFile(file) {
+  if (file.system) {
+    notify('系统设置文件不支持重命名', 'error')
+    return
+  }
   const dot = file.name.lastIndexOf('.')
   const suffix = dot > 0 ? file.name.slice(dot) : ''
   const input = await Dialog.prompt('请输入新的文件名（可自定义后缀）', file.name, { title: '重命名' })
@@ -259,6 +227,10 @@ async function renameFile(file) {
 }
 
 async function deleteFile(file) {
+  if (file.system) {
+    notify('系统设置文件不支持删除，可在文件管理器中恢复默认设置', 'error')
+    return
+  }
   const confirmed = await Dialog.confirm(`确定删除文件「${file.name}」吗？删除后不可恢复。`, { title: '删除文件', okText: '删除', danger: true })
   if (!confirmed) {
     return
@@ -554,7 +526,10 @@ function bindEvents() {
   $('taskbarMenu').addEventListener('mouseleave', scheduleTaskbarMenuClose)
   window.addEventListener('resize', updateClock)
   window.addEventListener('storage', event => {
-    if (event.key === 'webos:files') {
+    if (event.key === null || event.key === 'webos:settings') {
+      applySettings(loadSettings())
+    }
+    if (event.key === null || event.key === 'webos:files') {
       renderIcons()
     }
   })
@@ -600,6 +575,7 @@ document.addEventListener('DOMContentLoaded', () => {
   Pwa.init()
   migrateLegacy()
   pinned = loadPinned()
+  SettingsStore.ensure()
   settings = loadSettings()
   applySettings(settings)
   renderIcons()

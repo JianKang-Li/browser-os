@@ -21,6 +21,19 @@
   }
 
   const STORAGE_KEY = 'webos:files'
+  const SETTINGS_FILE_ID = 'webos:settings'
+  const SETTINGS_FILE_NAME = '设置.json'
+
+  function isSettingsFile(value) {
+    const id = typeof value === 'string' ? value : value && value.id
+    return id === SETTINGS_FILE_ID
+  }
+
+  // 系统设置文件是 webos:settings 的虚拟映射（写入时直接更新设置），不占用文件库数组
+  function settingsFile() {
+    const api = window.SettingsStore
+    return api && typeof api.file === 'function' ? api.file() : null
+  }
 
   function create(suffix = '') {
     const key = STORAGE_KEY
@@ -47,6 +60,9 @@
       if (!finalName) {
         return { error: '文件名不能为空' }
       }
+      if (finalName.toLowerCase() === SETTINGS_FILE_NAME.toLowerCase()) {
+        return { error: `文件名「${SETTINGS_FILE_NAME}」由系统保留，请更换名称` }
+      }
       const duplicated = files.some(file => file.id !== ignoreId && file.name.toLowerCase() === finalName.toLowerCase())
       if (duplicated) {
         return { error: `已存在同名文件：${finalName}` }
@@ -58,9 +74,14 @@
 
     return {
       list() {
-        return read().sort((a, b) => b.updatedAt - a.updatedAt)
+        const files = read().sort((a, b) => b.updatedAt - a.updatedAt)
+        const system = settingsFile()
+        return system ? [system, ...files] : files
       },
       get(id) {
+        if (isSettingsFile(id)) {
+          return settingsFile()
+        }
         return read().find(file => file.id === id) || null
       },
       create(name, content) {
@@ -87,6 +108,17 @@
         if (checkSize(content)) {
           return reject('单个文件超过 1MB，无法保存到浏览器')
         }
+        if (isSettingsFile(id)) {
+          const api = window.SettingsStore
+          if (!api) {
+            return reject('设置存储模块不可用')
+          }
+          const result = api.saveText(content)
+          if (!result.ok) {
+            return reject(result.error)
+          }
+          return { ok: true, file: api.file() }
+        }
         const files = read()
         const file = files.find(item => item.id === id)
         if (!file) {
@@ -97,6 +129,9 @@
         return commit(files, file)
       },
       rename(id, name) {
+        if (isSettingsFile(id)) {
+          return reject('系统设置文件不支持重命名')
+        }
         const files = read()
         const file = files.find(item => item.id === id)
         if (!file) {
@@ -111,6 +146,9 @@
         return commit(files, file)
       },
       remove(id) {
+        if (isSettingsFile(id)) {
+          return false
+        }
         return saveLS(key, JSON.stringify(read().filter(file => file.id !== id)))
       }
     }
@@ -176,6 +214,9 @@
     }
 
     function startRename(row, file) {
+      if (isSettingsFile(file)) {
+        return
+      }
       const nameEl = row.querySelector('.file-name')
       if (!nameEl) {
         return
@@ -220,6 +261,9 @@
     }
 
     async function removeFile(file) {
+      if (isSettingsFile(file)) {
+        return
+      }
       const confirmed = await Dialog.confirm(`确定删除文件「${file.name}」吗？`, { title: '删除文件', okText: '删除', danger: true })
       if (!confirmed) {
         return
@@ -243,6 +287,16 @@
       name.className = 'file-name'
       name.textContent = file.name
       name.title = file.name
+      const nameWrap = document.createElement('div')
+      nameWrap.className = 'file-name-wrap'
+      nameWrap.appendChild(name)
+      if (isSettingsFile(file)) {
+        const badge = document.createElement('span')
+        badge.className = 'file-badge'
+        badge.textContent = '系统'
+        badge.title = '系统设置文件：保存修改即更新系统设置'
+        nameWrap.appendChild(badge)
+      }
 
       const meta = document.createElement('div')
       meta.className = 'file-meta'
@@ -250,11 +304,13 @@
 
       const actions = document.createElement('div')
       actions.className = 'file-actions'
-      const buttons = [
-        ['打开', () => openFile(file)],
-        ['重命名', () => startRename(row, file)],
-        ['删除', () => removeFile(file)]
-      ]
+      const buttons = isSettingsFile(file)
+        ? [['打开', () => openFile(file)]]
+        : [
+            ['打开', () => openFile(file)],
+            ['重命名', () => startRename(row, file)],
+            ['删除', () => removeFile(file)]
+          ]
       for (const [label, handler] of buttons) {
         const button = document.createElement('button')
         button.type = 'button'
@@ -263,7 +319,7 @@
         actions.appendChild(button)
       }
 
-      row.append(name, meta, actions)
+      row.append(nameWrap, meta, actions)
       row.addEventListener('dblclick', () => openFile(file))
       return row
     }
@@ -274,7 +330,7 @@
       if (!files.length) {
         const empty = document.createElement('div')
         empty.className = 'file-empty'
-        empty.textContent = '还没有保存的文件，用「保存」或「另存为」创建'
+        empty.textContent = '还没有保存的文件，用记事本或代码运行器的「保存」「另存为」创建'
         listEl.appendChild(empty)
       } else {
         for (const file of files) {
@@ -306,9 +362,12 @@
 
   window.FileStore = {
     MAX_SIZE,
+    SETTINGS_FILE_ID,
+    SETTINGS_FILE_NAME,
     cleanName,
     create,
     openPicker,
+    isSettingsFile,
     isOpen() {
       return Boolean(openMask)
     }

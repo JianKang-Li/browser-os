@@ -51,8 +51,23 @@
       ctx.post('app:request-reload', { reason })
     },
     saveSettings(settings) {
-      ctx.writeGlobal('webos:settings', JSON.stringify(settings))
+      const store = window.SettingsStore
+      if (store && typeof store.save === 'function') {
+        const result = store.save(settings)
+        if (!result.ok) {
+          return false
+        }
+        ctx.post('app:settings', { settings: result.settings })
+        return true
+      }
+      if (!ctx.writeGlobal('webos:settings', JSON.stringify(settings))) {
+        return false
+      }
       ctx.post('app:settings', { settings })
+      return true
+    },
+    openFile(fileId, appId) {
+      ctx.post('app:open-file', { fileId, appId })
     },
     pwa(action) {
       ctx.post('app:pwa', { action })

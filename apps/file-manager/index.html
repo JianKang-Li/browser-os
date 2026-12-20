@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文件管理器</title>
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../shared/app.css">
+  <link rel="stylesheet" href="../../shared/dialog.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="../../js/utils.js"></script>
+  <script src="../../shared/dialog.js"></script>
+  <script src="../../shared/app-utils.js"></script>
+  <script src="../../shared/settings-store.js"></script>
+  <script src="../../shared/file-manager.js"></script>
+  <script src="storage-utils.js"></script>
+  <script src="app.js"></script>
+</head>
+
+<body class="app-root fm-app">
+  <div class="toolbar fm-toolbar">
+    <button class="toolbar-btn primary-btn" id="openBtn" type="button" title="打开选中的文件（Enter 或双击）">打开</button>
+    <button class="toolbar-btn" id="detailsBtn" type="button" title="查看文件详情与内容预览">详情</button>
+    <button class="toolbar-btn" id="downloadBtn" type="button" title="下载选中的文件">下载</button>
+    <div class="toolbar-separator"></div>
+    <button class="toolbar-btn" id="renameBtn" type="button" title="重命名选中的文件（F2）">重命名</button>
+    <button class="toolbar-btn" id="deleteBtn" type="button" title="删除选中的文件（Delete）">删除</button>
+    <div class="toolbar-spacer"></div>
+    <div class="fm-search-wrap">
+      <svg class="fm-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z" />
+      </svg>
+      <input id="searchInput" class="fm-search" type="search" placeholder="搜索文件名…" spellcheck="false" autocomplete="off" aria-label="搜索文件名">
+    </div>
+    <button class="toolbar-btn fm-refresh-btn" id="refreshBtn" type="button" title="刷新文件与存储空间（F5）">刷新</button>
+  </div>
+
+  <div class="fm-layout">
+    <aside class="fm-sidebar">
+      <div class="fm-side-title">位置</div>
+      <div class="fm-nav" id="navFilter" role="tablist" aria-label="文件筛选">
+        <button class="fm-nav-item active" type="button" data-filter="all" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10,4H4A2,2 0 0,0 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8A2,2 0 0,0 20,6H12L10,4Z" /></svg>
+          <span class="fm-nav-label">全部文件</span>
+          <span class="fm-nav-count" id="countAll">0</span>
+        </button>
+        <button class="fm-nav-item" type="button" data-filter="system" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z" /></svg>
+          <span class="fm-nav-label">系统设置</span>
+          <span class="fm-nav-count" id="countSystem">0</span>
+        </button>
+        <button class="fm-nav-item" type="button" data-filter="library" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19,2H9A2,2 0 0,0 7,4V16A2,2 0 0,0 9,18H19A2,2 0 0,0 21,16V4A2,2 0 0,0 19,2M19,16H9V4H19V16M3,6H5V20H19V22H3A2,2 0 0,1 1,20V6H3Z" /></svg>
+          <span class="fm-nav-label">文件库</span>
+          <span class="fm-nav-count" id="countLibrary">0</span>
+        </button>
+      </div>
+
+      <div class="fm-side-title">文件存储位置</div>
+      <div class="fm-breakdown" id="breakdown"></div>
+
+      <div class="fm-sidebar-foot">
+        记事本与代码运行器的文件保存在 localStorage 的 webos:files；「设置.json」映射 webos:settings，用记事本打开并保存，即等于修改设置。
+      </div>
+    </aside>
+
+    <main class="fm-main">
+      <section class="fm-storage-card" aria-label="本地存储空间">
+        <div class="fm-storage-head">
+          <div class="fm-storage-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12,3C7.58,3 4,4.79 4,7C4,9.21 7.58,11 12,11C16.42,11 20,9.21 20,7C20,4.79 16.42,3 12,3M4,9V12C4,14.21 7.58,16 12,16C16.42,16 20,14.21 20,12V9C20,11.21 16.42,13 12,13C7.58,13 4,11.21 4,9M4,14V17C4,19.21 7.58,21 12,21C16.42,21 20,19.21 20,17V14C20,16.21 16.42,18 12,18C7.58,18 4,16.21 4,14Z" /></svg>
+            <span>本地数据存储</span>
+            <span class="fm-estimate-badge" id="estimateBadge">浏览器估算</span>
+          </div>
+          <button class="fm-icon-btn" id="refreshStorageBtn" type="button" title="重新查询存储空间" aria-label="重新查询存储空间">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z" /></svg>
+          </button>
+        </div>
+
+        <div class="fm-metrics">
+          <div class="fm-metric">
+            <div class="fm-metric-label">文件存储已用</div>
+            <div class="fm-metric-value" id="usedValue">—</div>
+            <div class="fm-metric-sub" id="usedSub">正在统计…</div>
+          </div>
+          <div class="fm-metric fm-metric-remaining">
+            <div class="fm-metric-label">剩余空间（估算）</div>
+            <div class="fm-metric-value" id="remainingValue">—</div>
+            <div class="fm-metric-sub" id="remainingSub">正在查询…</div>
+          </div>
+        </div>
+
+        <div class="fm-meter" id="storageMeter" role="progressbar" aria-label="估算存储使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="fm-meter-fill" id="storageMeterFill"></div>
+        </div>
+        <div class="fm-storage-foot">
+          <div class="fm-storage-detail" id="estimateDetail">正在查询浏览器估算配额…</div>
+          <div class="fm-storage-note">已用空间只统计文件库 webos:files 与设置文件 webos:settings 两个存储位置（键与值的 UTF-16 字节），不含草稿、备份等其它数据；剩余空间由 navigator.storage.estimate() 估算，含离线缓存等本站数据，实际以浏览器配额为准。</div>
+        </div>
+      </section>
+
+      <section class="fm-files-panel" aria-label="文件列表">
+        <div class="fm-list-head fm-grid">
+          <div class="fm-col-name">名称</div>
+          <div class="fm-col-type">类型</div>
+          <div class="fm-col-size">大小</div>
+          <div class="fm-col-time">修改时间</div>
+          <div class="fm-col-more"></div>
+        </div>
+        <div class="fm-list" id="fileList" role="grid" aria-label="文件列表，右键可管理文件" tabindex="0"></div>
+        <div class="fm-empty hidden" id="emptyState">
+          <svg class="fm-empty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20,18H4V8H20M20,6H12L10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6Z" /></svg>
+          <div class="fm-empty-title" id="emptyTitle">暂无文件</div>
+          <div class="fm-empty-desc" id="emptyDesc"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="status-bar fm-statusbar">
+    <div class="status-item" id="statusCount">0 个文件</div>
+    <div class="status-item" id="statusSelected">未选择文件</div>
+    <div class="status-right">
+      <div class="status-item" id="statusStorage">文件存储已用 —</div>
+    </div>
+  </div>
+
+  <div class="fm-context-menu" id="contextMenu" role="menu" aria-label="文件操作菜单" hidden></div>
+</body>
+
+</html>

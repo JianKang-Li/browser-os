@@ -1,5 +1,5 @@
 /* WebOS 离线缓存：安装时预缓存外壳与 App 资源，运行时缓存优先并后台更新 */
-const CACHE_VERSION = '4'
+const CACHE_VERSION = '5'
 const CACHE_NAME = `webos-shell-v${CACHE_VERSION}`
 const CACHE_PREFIX = 'webos-shell-'
 
@@ -21,6 +21,7 @@ const SHELL_ASSETS = [
   './shared/app-utils.js',
   './shared/dialog.css',
   './shared/dialog.js',
+  './shared/settings-store.js',
   './shared/file-manager.js',
   './shared/find-replace.js',
   './icons/icon-192.png',

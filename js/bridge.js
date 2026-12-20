@@ -48,6 +48,19 @@ const Bridge = (() => {
       case 'app:settings':
         applySettings(payload.settings)
         break
+      case 'app:open-file': {
+        const appId = payload.appId === 'js-runner' ? 'js-runner' : 'notepad'
+        const file = typeof payload.fileId === 'string' ? fileStore.get(payload.fileId) : null
+        if (!file || !APP_MAP[appId]) {
+          break
+        }
+        if (file.system && appId !== 'notepad') {
+          openFileWith(file, 'notepad')
+          break
+        }
+        openFileWith(file, appId)
+        break
+      }
       case 'app:request-reload':
         notify(payload.reason || '正在刷新…', 'success')
         setTimeout(() => window.location.reload(), 600)

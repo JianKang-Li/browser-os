@@ -11,6 +11,7 @@
   <script src="../../js/utils.js"></script>
   <script src="../../shared/dialog.js"></script>
   <script src="../../shared/app-utils.js"></script>
+  <script src="../../shared/settings-store.js"></script>
   <script src="../../shared/file-manager.js"></script>
   <script src="../../shared/find-replace.js"></script>
 </head>
@@ -466,7 +467,7 @@
         window.addEventListener('pagehide', () => saveDraft.flush())
 
         window.addEventListener('storage', event => {
-          if (event.key !== 'webos:files') {
+          if (event.key !== null && event.key !== 'webos:files' && event.key !== 'webos:settings' && event.key !== 'webos:settings:meta') {
             return
           }
           if (!fileId) {

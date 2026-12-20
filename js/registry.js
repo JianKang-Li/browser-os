@@ -1,5 +1,13 @@
 const APPS = [
   {
+    id: 'file-manager',
+    name: '文件管理器',
+    url: 'apps/file-manager/index.html',
+    width: 1000,
+    height: 660,
+    icon: '<svg viewBox="0 0 24 24"><path d="M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z"/></svg>'
+  },
+  {
     id: 'notepad',
     name: '记事本',
     url: 'apps/notepad/index.html',
