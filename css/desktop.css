@@ -29,12 +29,14 @@ body.desktop-root {
   position: fixed;
   top: 16px;
   left: 16px;
+  right: 16px;
   bottom: 64px;
   z-index: 2;
   display: grid;
-  grid-template-columns: 88px;
+  grid-template-columns: repeat(auto-fill, 88px);
   gap: 6px;
   align-content: start;
+  justify-content: start;
   overflow-y: auto;
 }
 
@@ -435,10 +437,6 @@ body.focus-mode .start-menu {
 
 /* ===== 响应式 ===== */
 @media (max-width: 768px) {
-  .desktop-icons {
-    grid-template-columns: repeat(2, 88px);
-  }
-
   .taskbar-app .app-label {
     display: none;
   }
