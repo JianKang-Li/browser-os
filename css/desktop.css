@@ -33,10 +33,13 @@ body.desktop-root {
   bottom: 64px;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(auto-fill, 88px);
+  grid-template-rows: repeat(auto-fill, 74px);
+  grid-auto-flow: column;
+  grid-auto-columns: 88px;
   gap: 6px;
   align-content: start;
   justify-content: start;
+  overflow-x: auto;
   overflow-y: auto;
 }
 

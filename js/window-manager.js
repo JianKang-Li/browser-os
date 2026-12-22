@@ -36,12 +36,26 @@ const WM = (() => {
     return list().filter(win => win.appId === appId)
   }
 
+  function hasStoredInstance(appId, id) {
+    try {
+      const prefix = `webos:${appId}:${id}:`
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i)
+        if (key && key.startsWith(prefix)) {
+          return true
+        }
+      }
+    } catch (e) {}
+    return false
+  }
+
   function nextId(appId) {
     let id
     do {
       idSeq += 1
       id = `${appId}-${idSeq}`
-    } while (windows.has(id))
+      // 新窗口跳过已有草稿的实例，避免刷新后双击图标自动载入旧内容
+    } while (windows.has(id) || hasStoredInstance(appId, id))
     return id
   }
 
